@@ -1,0 +1,129 @@
+name: Scheduled news collection
+
+# Free GitHub Actions cron is best-effort and can be delayed at busy times.
+# Every run calls the protected backend endpoint so all collection, dedupe,
+# embedding, clustering and trending work happens in one consistent pipeline.
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+    inputs:
+      source_slugs:
+        description: "Optional comma-separated source slugs (blank = all enabled sources)"
+        required: false
+        default: ""
+        type: string
+
+concurrency:
+  group: news-collection
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  collect:
+    name: Trigger backend collection
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Validate secrets
+        env:
+          BACKEND_URL: ${{ secrets.BACKEND_URL }}
+          ADMIN_API_KEY: ${{ secrets.ADMIN_API_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${BACKEND_URL:-}" ]; then
+            echo "::error::Repository secret BACKEND_URL is missing (e.g. https://newsscope-ai-backend.onrender.com)."
+            exit 1
+          fi
+          if [ -z "${ADMIN_API_KEY:-}" ]; then
+            echo "::error::Repository secret ADMIN_API_KEY is missing. It must match the backend's ADMIN_API_KEY."
+            exit 1
+          fi
+
+      - name: POST /admin/collect (with cold-start retries)
+        env:
+          BACKEND_URL: ${{ secrets.BACKEND_URL }}
+          ADMIN_API_KEY: ${{ secrets.ADMIN_API_KEY }}
+          SOURCE_SLUGS: ${{ inputs.source_slugs }}
+        run: |
+          set -euo pipefail
+          BASE="${BACKEND_URL%/}"
+
+          if [ -n "${SOURCE_SLUGS:-}" ]; then
+            BODY=$(SOURCE_SLUGS="$SOURCE_SLUGS" python3 - <<'PY'
+          import json, os
+          slugs = [s.strip() for s in os.environ["SOURCE_SLUGS"].split(",") if s.strip()]
+          print(json.dumps({"source_slugs": slugs}))
+          PY
+          )
+          else
+            BODY='{}'
+          fi
+
+          echo "Request body: ${BODY}"
+          ATTEMPT=0
+          MAX_ATTEMPTS=3
+          while [ "$ATTEMPT" -lt "$MAX_ATTEMPTS" ]; do
+            ATTEMPT=$((ATTEMPT + 1))
+            echo "::group::Attempt ${ATTEMPT}/${MAX_ATTEMPTS}"
+            HTTP_CODE="000"
+            PAYLOAD=""
+            # Free instances can take up to a minute to wake; allow up to 5 min for the run.
+            if RESPONSE=$(curl -sS --max-time 300 -w $'\n%{http_code}' \
+              -X POST "${BASE}/admin/collect" \
+              -H "Content-Type: application/json" \
+              -H "X-Admin-Key: ${ADMIN_API_KEY}" \
+              -d "${BODY}"); then
+              HTTP_CODE="${RESPONSE##*$'\n'}"
+              PAYLOAD="${RESPONSE%$'\n'*}"
+            else
+              echo "curl failed (network error or timeout)."
+            fi
+            echo "HTTP ${HTTP_CODE}"
+            echo "::endgroup::"
+
+            if [ "${HTTP_CODE}" = "200" ]; then
+              printf '%s' "${PAYLOAD}" > collect_result.json
+              python3 - <<'PY'
+          import json
+          data = json.load(open('collect_result.json', encoding='utf-8'))
+          proc = data.get('processing') or {}
+          print(json.dumps(data, indent=2)[:20000])
+          summary = f"""## NewsScope AI collection
+
+          | Metric | Value |
+          | --- | --- |
+          | Sources succeeded | {data.get('sources_succeeded', 0)} |
+          | Sources failed | {data.get('sources_failed', 0)} |
+          | Sources unavailable | {data.get('sources_unavailable', 0)} |
+          | Articles fetched | {data.get('articles_fetched', 0)} |
+          | Articles inserted | {data.get('articles_inserted', 0)} |
+          | Duplicates skipped | {data.get('articles_skipped_duplicates', 0)} |
+          | Embedded | {proc.get('articles_embedded', 0)} |
+          | Events built | {(proc.get('clustering') or {}).get('events_created', 0)} |
+          | Duration (s) | {data.get('duration_seconds', 0)} |
+
+          Finished at {data.get('finished_at', 'unknown')}.
+          """
+          open('collect_summary.md', 'w', encoding='utf-8').write(summary)
+          PY
+              cat collect_summary.md >> "$GITHUB_STEP_SUMMARY"
+              echo "Collection succeeded."
+              exit 0
+            fi
+
+            echo "Response: ${PAYLOAD:0:500}"
+            if [ "$ATTEMPT" -lt "$MAX_ATTEMPTS" ]; then
+              echo "Retrying in 20 seconds (cold start or transient error)..."
+              sleep 20
+            fi
+          done
+
+          echo "::error::Collection failed after ${MAX_ATTEMPTS} attempts."
+          exit 1
+
+      - name: Print per-publisher results on failure
+        if: failure()
+        run: echo "Check the Render logs and the workflow log above. Missing secrets or a non-200 response are the usual causes."

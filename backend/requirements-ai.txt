@@ -1,0 +1,6 @@
+# Optional full AI stack. Not required for free-tier deployment.
+# Enable with EMBEDDING_MODE=sentence_transformers after installing:
+#   pip install -r requirements-ai.txt
+#   python -m spacy download en_core_web_sm   (optional, improves NER)
+sentence-transformers>=3.0,<6.0
+spacy>=3.7,<4.0
