@@ -14,7 +14,7 @@ It is built to be honest by design: it never fabricates articles, never reproduc
 - **Explore News** — hybrid search combining semantic similarity (60%) and keyword relevance (40%), with pure semantic and keyword modes, publisher/category/region/date filters and per-result score breakdowns.
 - **Event clusters** — agglomerative cosine clustering with a 72-hour window, named-entity overlap, centroid validation and a two-publisher minimum. Syndicated copies stay attached to their original instead of becoming fake events.
 - **Coverage comparison** — for each corroborated event: who covered it, shared claims, single-publisher claims, differing accounts (conflicting numbers/negations), distinctive framing keywords, common topics, publication timeline and entities. It never rates or labels publishers.
-- **AI analysis** — cited event synthesis and article briefs. Works with no API key using local extractive summarization; an optional Ollama (local or cloud), OpenAI, OpenAI-compatible or Gemini provider can be enabled server-side with automatic fallback and in-memory result caching.
+- **AI analysis** — cited event synthesis and article briefs. Works with no API key using local extractive summarization; a cloud LLM (Ollama Cloud, OpenAI, OpenAI-compatible, or Gemini) can be enabled server-side with automatic fallback and in-memory result caching.
 - **Trending topics** — entity- and keyword-aware ranking over 24h/48h/3d/7d windows, weighted by volume, publisher breadth and recency, with generic headline vocabulary filtered out.
 - **Accounts & bookmarks** — email/password registration, JWT sessions and private bookmarks. Reading, search, clusters and comparisons need no account.
 - **Operations dashboard** — live backend health, embedding engine status, source status table and admin actions (collect / reprocess) protected by an API key.
@@ -354,33 +354,19 @@ Add two repository secrets (**Settings → Secrets and variables → Actions**):
 
 By default `AI_PROVIDER=none`: event synthesis and article briefs are generated locally from collected headlines/summaries with citations, no key and no external calls.
 
-### Ollama (local or cloud)
+### Ollama Cloud (requires usage credits)
 
-Ollama exposes an OpenAI-compatible API, so it uses `AI_PROVIDER=ollama`.
-
-**Local Ollama — free, runs on your machine.** This is the recommended free setup:
-
-```env
-AI_PROVIDER=ollama
-AI_BASE_URL=http://127.0.0.1:11434/v1
-AI_MODEL=llama3.1:8b          # any model shown by `ollama list`
-AI_API_KEY=ollama             # ignored by local Ollama, required by the client
-AI_TIMEOUT_SECONDS=180
-```
-
-On a CPU-only machine the first event synthesis can take 30–60 seconds and article briefs around 10 seconds. Results are cached in memory after the first call, so repeat page views are instant. The Event Detail, AI Analysis and article brief UI wait up to 190 seconds for these requests. If Ollama is not running, generation fails fast and the app falls back to the local extractive summarizer.
-
-**Ollama Cloud — requires usage credits.** As of December 2026 Ollama no longer offers free cloud inference: every chat model tested (`gpt-oss:120b`, `gpt-oss:20b`, `gemma4:31b`, `deepseek-v4.1-flash`, and the rest) returned `HTTP 402 Payment Required — Add usage credits or subscribe` using a free key. To use it, add credits/subscription at ollama.com and configure:
+Ollama Cloud exposes an OpenAI-compatible API, so it uses `AI_PROVIDER=ollama`. As of December 2026 Ollama has no free cloud tier: every chat model tested (`gpt-oss:120b`, `gpt-oss:20b`, `gemma4:31b`, `deepseek-v4.1-flash`, `glm-5.3-flash`, and the rest) returned `HTTP 402 Payment Required — Add usage credits or subscribe` on a free key. Add credits or a subscription at ollama.com, then configure:
 
 ```env
 AI_PROVIDER=ollama
 AI_BASE_URL=https://ollama.com/v1
 AI_MODEL=gpt-oss:120b         # any id returned by GET https://ollama.com/v1/models
 AI_API_KEY=your-ollama-cloud-key
-AI_TIMEOUT_SECONDS=60
+AI_TIMEOUT_SECONDS=90
 ```
 
-When a cloud key has no credits, `/health`, AI Analysis and Settings show the provider's error (`HTTP 402: Add usage credits or subscribe…`) and summaries fall back to `local_extractive`. Keys stay server-side and are never sent to the browser.
+When the cloud account has no credits, `/health`, AI Analysis and Settings show the provider's error (`HTTP 402: Add usage credits or subscribe…`) and summaries fall back to `local_extractive`; the same happens on timeouts or network errors. Keys stay server-side and are never sent to the browser. Successful AI results are cached in memory for one hour (fallback results for two minutes).
 
 ### Other hosted providers
 
@@ -404,7 +390,7 @@ Verified locally in this repository:
 - Real collection against live feeds: 360 articles stored across 11 active publishers and 3 events clustered, with 0 missing embeddings at the time of testing; counts change as feeds update.
 - Live local server smoke test: all required endpoints plus auth/bookmarks/admin protections, 401/403/404/409/422 handling and CORS headers.
 - Browser check of the running UI: Overview, Explore (search from the hero bar), Global, India, Event Clusters, Event detail, Coverage Comparison, AI Analysis, Trending, Bookmarks, Settings, 404 page, dark/light theme persistence, account registration, bookmark add/remove.
-- Ollama AI analysis: local `llama3.1:8b` generated syntheses for all three event clusters (first calls 34–44s, cached repeats ~0.02s) and an article brief (first call 10.4s, cached repeat 0.01s), citing publishers and flagging conflicting casualty figures. Ollama Cloud was probed with a free key and rejected every chat model with HTTP 402; the error is surfaced and the local extractive fallback is used automatically.
+- Ollama Cloud is configured against `https://ollama.com/v1` (model `gpt-oss:120b`). The supplied free key was re-tested and still returns `HTTP 402 Payment Required — Add usage credits or subscribe` for every chat model, so live requests currently fall back to `local_extractive`; `/health`, AI Analysis and Settings surface the 402 message. Once credits/subscription are added to that Ollama account, no code change is needed. No local LLM is configured or used.
 
 Not performed here (needs your accounts/secrets): actual deployment to Supabase/Render/Vercel, execution of `migrations/001_initial_schema.sql` against a live Supabase project, and the scheduled GitHub Actions run.
 
@@ -419,7 +405,7 @@ Not performed here (needs your accounts/secrets): actual deployment to Supabase/
 - **Unavailable publishers are not covered.** Reuters, AP and The Indian Express are not collected automatically; the app says so wherever coverage is described. No scraping bypass is implemented.
 - **No bias scores.** The comparison page highlights differences in wording and reported details; it deliberately does not rate bias or decide which account is true.
 - **AI can be wrong.** Read outputs as aids, check cited publishers, and verify with original sources. The UI repeats this disclaimer.
-- **Local LLM speed and hosting.** Local Ollama on this CPU-only machine generates at roughly 3–4 tokens/second, so uncached summaries take tens of seconds; outputs are cached in memory per backend process and are lost on restart. A Render instance cannot reach an Ollama server on your laptop—use a hosted provider key there, or accept the local extractive fallback. Ollama Cloud no longer has a free tier (HTTP 402 without credits).
+- **Cloud LLM requires active credits.** Ollama Cloud no longer has a free tier; without credits (or another provider key) requests return HTTP 402/401, are shown in the UI, and summaries fall back to local extractive output. Caches are in memory per backend process and are lost on restart. On Render free tier, the backend sleeps after inactivity, so any in-memory cache starts cold.
 - **Scheduled collection depends on free-tier uptime and GitHub cron reliability.** If the backend is asleep or the workflow is delayed, the latest collection timestamp shows the gap.
 - **Rate limiter is per-instance and in-memory.** It is a basic abuse guard, not a distributed edge limiter.
 - **Auth is minimal.** PBKDF2-HMAC-SHA256 password hashing, JWT bearer tokens, no email verification/password reset/refresh-token rotation. Use a unique password; not intended for sensitive data.

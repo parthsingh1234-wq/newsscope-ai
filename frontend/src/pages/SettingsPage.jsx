@@ -421,13 +421,13 @@ export default function SettingsPage() {
               }
             />
             <CheckRow
-              ok={deps.ai_provider?.configured === true}
+              ok={deps.ai_provider?.configured === true && !deps.ai_provider?.last_error}
               label="AI summarisation provider"
               value={
                 deps.ai_provider?.mode === 'local_llm'
                   ? `Ollama (local)${deps.ai_provider.model ? ` · ${deps.ai_provider.model}` : ''}`
                   : deps.ai_provider?.mode === 'remote_ai'
-                    ? `LLM (${deps.ai_provider.provider}${deps.ai_provider.model ? ` · ${deps.ai_provider.model}` : ''})`
+                    ? `Cloud LLM (${deps.ai_provider.provider}${deps.ai_provider.model ? ` · ${deps.ai_provider.model}` : ''})`
                     : 'Local extractive fallback'
               }
               detail={

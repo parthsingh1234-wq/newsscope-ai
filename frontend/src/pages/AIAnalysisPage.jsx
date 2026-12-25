@@ -44,10 +44,16 @@ const MODE_COPY = {
       'A local Ollama model generates summaries on this machine. Prompts are restricted to the collected headlines and summaries, require uncertainty to be stated and conflicting reports to be flagged. Generated summaries are cached in memory, and any provider error falls back to the local extractive summary.',
   },
   remote_ai: {
-    title: 'Remote LLM with local fallback',
-    badge: 'LLM configured',
+    title: 'Cloud LLM with local fallback',
+    badge: 'Cloud LLM configured',
     description:
-      'An optional LLM provider is configured. Prompts are restricted to the collected headlines and summaries, require uncertainty to be stated and conflicting reports to be flagged, and any provider error falls back to the local extractive summary.',
+      'A cloud LLM provider is configured. Prompts are restricted to the collected headlines and summaries, require uncertainty to be stated and conflicting reports to be flagged, and any provider error falls back to the local extractive summary.',
+  },
+  llm_unavailable: {
+    title: 'Cloud LLM unavailable — extractive fallback active',
+    badge: 'LLM error',
+    description:
+      'An LLM provider is configured, but the last request failed. Summaries use the local extractive fallback until the provider succeeds; the error returned by the provider is shown below.',
   },
 };
 
@@ -57,15 +63,22 @@ function EngineStatusCard({ health }) {
   const embeddings = deps.embeddings || {};
   const database = deps.database || {};
   const remote = Boolean(ai.configured);
-  const copy = MODE_COPY[ai.mode] || MODE_COPY.local_extractive_fallback;
+  const degraded = remote && Boolean(ai.last_error);
+  const copy = degraded ? MODE_COPY.llm_unavailable : MODE_COPY[ai.mode] || MODE_COPY.local_extractive_fallback;
 
   return (
     <section className="card overflow-hidden">
       <div className="grid gap-0 lg:grid-cols-[1.1fr_0.9fr]">
         <div className="border-b border-slate-200 p-5 dark:border-ink-700 lg:border-b-0 lg:border-r">
           <div className="flex items-center gap-2">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent-500/10 text-accent-700 dark:text-accent-300">
-              {remote ? <Bot className="h-5 w-5" /> : <Cpu className="h-5 w-5" />}
+            <span
+              className={`flex h-9 w-9 items-center justify-center rounded-xl ${
+                degraded
+                  ? 'bg-amber-500/10 text-amber-700 dark:text-amber-300'
+                  : 'bg-accent-500/10 text-accent-700 dark:text-accent-300'
+              }`}
+            >
+              {degraded ? <AlertTriangle className="h-5 w-5" /> : remote ? <Bot className="h-5 w-5" /> : <Cpu className="h-5 w-5" />}
             </span>
             <div>
               <p className="text-sm font-semibold text-slate-900 dark:text-white">{copy.title}</p>
@@ -76,14 +89,18 @@ function EngineStatusCard({ health }) {
             </div>
             <span
               className={`ml-auto chip ${
-                remote ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300' : 'bg-accent-500/10 text-accent-700 dark:text-accent-300'
+                degraded
+                  ? 'bg-amber-500/10 text-amber-700 dark:text-amber-300'
+                  : remote
+                    ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                    : 'bg-accent-500/10 text-accent-700 dark:text-accent-300'
               }`}
             >
               {copy.badge}
             </span>
           </div>
           <p className="mt-3 text-sm leading-relaxed text-slate-600 dark:text-slate-300">{copy.description}</p>
-          {remote && ai.last_error ? (
+          {degraded ? (
             <p
               className="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs leading-relaxed text-amber-800 dark:text-amber-200"
               role="status"
