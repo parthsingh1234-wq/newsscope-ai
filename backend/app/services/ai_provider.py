@@ -1,10 +1,15 @@
 """Configurable AI text-generation provider (optional).
 
-Supported providers: ``ollama``, ``openai_compatible``, ``openai``, ``gemini``, ``none``.
-When no provider/key is configured, callers fall back to local extractive NLP.
+Supported providers: ``openrouter``, ``ollama``, ``openai_compatible``, ``openai``,
+``gemini``, ``none``. When no provider/key is configured, callers fall back to
+local extractive NLP.
+
+``openrouter`` uses OpenRouter's OpenAI-compatible API
+(``https://openrouter.ai/api/v1``) with an OpenRouter key, e.g. the free model
+``nvidia/nemotron-3.5-super-vl:free``.
 
 ``ollama`` uses the OpenAI-compatible endpoint exposed by Ollama:
-- local Ollama (free): ``AI_BASE_URL=http://127.0.0.1:11434/v1`` (key optional)
+- local Ollama: ``AI_BASE_URL=http://127.0.0.1:11434/v1`` (key optional)
 - Ollama Cloud (paid usage credits): ``AI_BASE_URL=https://ollama.com/v1`` + API key
 """
 from __future__ import annotations
@@ -21,7 +26,8 @@ from app.core.config import Settings, get_settings
 logger = logging.getLogger(__name__)
 
 DEFAULT_OLLAMA_BASE_URL = "http://127.0.0.1:11434/v1"
-SUPPORTED_PROVIDERS = {"ollama", "openai", "openai_compatible", "gemini"}
+DEFAULT_OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
+SUPPORTED_PROVIDERS = {"openrouter", "ollama", "openai", "openai_compatible", "gemini"}
 
 _STATUS_LOCK = threading.Lock()
 _LAST_ERROR: str | None = None
@@ -41,6 +47,8 @@ def _effective_base_url(s: Settings, provider: str) -> str:
     base = (s.ai_base_url or "").strip().rstrip("/")
     if provider == "ollama" and (not base or base == "https://api.openai.com/v1"):
         return DEFAULT_OLLAMA_BASE_URL
+    if provider == "openrouter" and not base:
+        return DEFAULT_OPENROUTER_BASE_URL
     return base
 
 
@@ -178,13 +186,25 @@ def generate_text(system_prompt: str, user_prompt: str, max_tokens: int = 700) -
                     {"role": "user", "content": user_prompt},
                 ],
             }
+            if provider == "openrouter":
+                # Grounded summaries do not need hidden reasoning, and reasoning
+                # models would otherwise spend the whole token budget thinking
+                # before writing the answer. OpenRouter accepts this toggle.
+                payload["reasoning"] = {"enabled": False}
             api_key = s.ai_api_key or ("ollama" if provider == "ollama" else "")
             headers = {"Authorization": f"Bearer {api_key}"}
+            if provider == "openrouter":
+                headers["X-Title"] = "NewsScope AI"
             with httpx.Client(timeout=timeout) as client:
                 resp = client.post(url, headers=headers, json=payload)
             _check_response(resp)
             data = resp.json()
-            text = (data["choices"][0]["message"]["content"] or "").strip()
+            choice = (data.get("choices") or [{}])[0]
+            text = ((choice.get("message") or {}).get("content") or "").strip()
+            if choice.get("finish_reason") == "length":
+                raise AIProviderError(
+                    "AI provider response was cut off by the token limit"
+                )
         if not text:
             raise AIProviderError("AI provider returned an empty response")
         _record_success()

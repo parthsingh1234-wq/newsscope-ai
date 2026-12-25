@@ -68,7 +68,7 @@ class Settings(BaseSettings):
 
     # AI provider (optional). "none" keeps everything local and extractive.
     # "ollama" talks to Ollama's OpenAI-compatible /v1 endpoint (AI_BASE_URL).
-    ai_provider: str = "none"  # none | ollama | openai | gemini | openai_compatible
+    ai_provider: str = "none"  # none | openrouter | ollama | openai | gemini | openai_compatible
     ai_api_key: str = ""
     ai_model: str = "gpt-4o-mini"
     ai_base_url: str = "https://api.openai.com/v1"

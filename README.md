@@ -14,7 +14,7 @@ It is built to be honest by design: it never fabricates articles, never reproduc
 - **Explore News** — hybrid search combining semantic similarity (60%) and keyword relevance (40%), with pure semantic and keyword modes, publisher/category/region/date filters and per-result score breakdowns.
 - **Event clusters** — agglomerative cosine clustering with a 72-hour window, named-entity overlap, centroid validation and a two-publisher minimum. Syndicated copies stay attached to their original instead of becoming fake events.
 - **Coverage comparison** — for each corroborated event: who covered it, shared claims, single-publisher claims, differing accounts (conflicting numbers/negations), distinctive framing keywords, common topics, publication timeline and entities. It never rates or labels publishers.
-- **AI analysis** — cited event synthesis and article briefs. Works with no API key using local extractive summarization; a cloud LLM (Ollama Cloud, OpenAI, OpenAI-compatible, or Gemini) can be enabled server-side with automatic fallback and in-memory result caching.
+- **AI analysis** — cited event synthesis and article briefs. Works with no API key using local extractive summarization; a cloud LLM (OpenRouter, OpenAI, OpenAI-compatible, or Gemini) can be enabled server-side with automatic fallback and in-memory result caching.
 - **Trending topics** — entity- and keyword-aware ranking over 24h/48h/3d/7d windows, weighted by volume, publisher breadth and recency, with generic headline vocabulary filtered out.
 - **Accounts & bookmarks** — email/password registration, JWT sessions and private bookmarks. Reading, search, clusters and comparisons need no account.
 - **Operations dashboard** — live backend health, embedding engine status, source status table and admin actions (collect / reprocess) protected by an API key.
@@ -71,7 +71,7 @@ newsscope-ai/
 │   ├── migrations/
 │   │   ├── 001_initial_schema.sql   # PostgreSQL/Supabase schema + indexes
 │   │   └── 002_pgvector_optional.sql# optional, not yet read by the app
-│   ├── tests/                   # 49 pytest tests
+│   ├── tests/                   # 51 pytest tests
 │   ├── requirements.txt
 │   ├── requirements-ai.txt      # optional sentence-transformers + torch
 │   ├── .env.example
@@ -165,7 +165,7 @@ Open <http://localhost:5173>. The frontend defaults to `http://localhost:8000` w
 ### 3. Tests
 
 ```powershell
-# Backend (49 tests)
+# Backend (51 tests)
 cd backend
 .\.venv\Scripts\python.exe -m pytest -q
 
@@ -194,7 +194,7 @@ Backend tests cover RSS parsing, normalization, URL/text dedupe, embeddings and 
 | `RATE_LIMIT_REQUESTS` / `RATE_LIMIT_WINDOW_SECONDS` | `240` / `60` | Per-IP in-memory sliding window (`/`, `/health`, docs excluded) |
 | `EMBEDDING_MODE` | `lightweight` | `lightweight` (hashing, 384 dims) or `sentence_transformers` (auto-falls back with a visible reason) |
 | `EMBEDDING_MODEL` | `all-MiniLM-L6-v2` | Model used when `sentence_transformers` mode is active |
-| `AI_PROVIDER` | `none` | `none`, `ollama`, `openai`, `openai_compatible`, `gemini` |
+| `AI_PROVIDER` | `none` | `none`, `openrouter`, `openai`, `openai_compatible`, `gemini` |
 | `AI_API_KEY`, `AI_MODEL`, `AI_BASE_URL`, `AI_TIMEOUT_SECONDS` | — / `30` | Optional LLM configuration; kept server-side only |
 | `AUTO_CREATE_TABLES`, `SEED_SOURCES_ON_STARTUP` | `true` | Startup schema creation and source seeding |
 | `CLUSTER_*`, `NEAR_DUPLICATE_THRESHOLD`, `SEARCH_DEFAULT_*` | tuned defaults | Processing thresholds |
@@ -354,30 +354,31 @@ Add two repository secrets (**Settings → Secrets and variables → Actions**):
 
 By default `AI_PROVIDER=none`: event synthesis and article briefs are generated locally from collected headlines/summaries with citations, no key and no external calls.
 
-### Ollama Cloud (requires usage credits)
+### OpenRouter cloud LLM (free models supported)
 
-Ollama Cloud exposes an OpenAI-compatible API, so it uses `AI_PROVIDER=ollama`. As of December 2026 Ollama has no free cloud tier: every chat model tested (`gpt-oss:120b`, `gpt-oss:20b`, `gemma4:31b`, `deepseek-v4.1-flash`, `glm-5.3-flash`, and the rest) returned `HTTP 402 Payment Required — Add usage credits or subscribe` on a free key. Add credits or a subscription at ollama.com, then configure:
+OpenRouter exposes an OpenAI-compatible API and hosts NVIDIA Nemotron models with a free tier. Set on the backend (key stays server-side):
 
 ```env
-AI_PROVIDER=ollama
-AI_BASE_URL=https://ollama.com/v1
-AI_MODEL=gpt-oss:120b         # any id returned by GET https://ollama.com/v1/models
-AI_API_KEY=your-ollama-cloud-key
+AI_PROVIDER=openrouter
+AI_BASE_URL=https://openrouter.ai/api/v1    # default for AI_PROVIDER=openrouter
+AI_MODEL=nvidia/nemotron-3.5-super-vl:free  # any model id from GET https://openrouter.ai/api/v1/models
+AI_API_KEY=your-openrouter-key
 AI_TIMEOUT_SECONDS=90
 ```
 
-When the cloud account has no credits, `/health`, AI Analysis and Settings show the provider's error (`HTTP 402: Add usage credits or subscribe…`) and summaries fall back to `local_extractive`; the same happens on timeouts or network errors. Keys stay server-side and are never sent to the browser. Successful AI results are cached in memory for one hour (fallback results for two minutes).
+Nemotron 3.5 Super VL is a reasoning model. Left on, hidden reasoning consumed the entire token budget (2,000 tokens, empty answer) in testing, so `openrouter` requests send `reasoning: {"enabled": false}`: article briefs and event syntheses then finish in a few seconds (about 170 tokens for an event synthesis). The summarizer also uses generous token limits (700 for article briefs, 900 for event syntheses) and rejects responses cut off by the token limit so a partial summary never reaches the UI. Results are cached in memory for one hour. Free OpenRouter models have request/rate limits — when a request fails or times out, `/health`, AI Analysis and Settings show the provider's error and summaries fall back to `local_extractive`. Keys stay server-side and are never sent to the browser.
 
 ### Other hosted providers
 
 ```env
-AI_PROVIDER=openai            # openai | openai_compatible | gemini
+AI_PROVIDER=openai_compatible   # openai | openai_compatible | gemini
 AI_API_KEY=your-server-side-key
-AI_MODEL=gpt-4o-mini          # any model supported by your endpoint
+AI_MODEL=gpt-4o-mini            # any model supported by your endpoint
 AI_BASE_URL=https://api.openai.com/v1
+AI_TIMEOUT_SECONDS=60
 ```
 
-For Gemini use `AI_PROVIDER=gemini`, a Gemini API key and a Gemini model name. For other OpenAI-compatible free tiers (Groq, OpenRouter free models, etc.) set `AI_PROVIDER=openai_compatible` and `AI_BASE_URL` to the provider's base URL. If the provider is not configured, times out, or returns an error, the service automatically falls back to the local summarizer and reports the engine used. The prompt instructs the model to use only the supplied reports, preserve uncertainty and conflicting reports, and avoid inventing facts.
+For Gemini use `AI_PROVIDER=gemini`, a Gemini API key and a Gemini model name. For Groq or other OpenAI-compatible hosts set `AI_PROVIDER=openai_compatible` and `AI_BASE_URL` to the provider's base URL. If the provider is not configured, times out, or returns an error, the service automatically falls back to the local summarizer and reports the engine used. The prompt instructs the model to use only the supplied reports, preserve uncertainty and conflicting reports, and avoid inventing facts.
 
 ---
 
@@ -385,12 +386,12 @@ For Gemini use `AI_PROVIDER=gemini`, a Gemini API key and a Gemini model name. F
 
 Verified locally in this repository:
 
-- Backend: **49/49 pytest tests pass**.
+- Backend: **51/51 pytest tests pass**.
 - Frontend: **36/36 Vitest tests pass**; production build succeeds (`vite build`, code-split chunks).
 - Real collection against live feeds: 360 articles stored across 11 active publishers and 3 events clustered, with 0 missing embeddings at the time of testing; counts change as feeds update.
 - Live local server smoke test: all required endpoints plus auth/bookmarks/admin protections, 401/403/404/409/422 handling and CORS headers.
 - Browser check of the running UI: Overview, Explore (search from the hero bar), Global, India, Event Clusters, Event detail, Coverage Comparison, AI Analysis, Trending, Bookmarks, Settings, 404 page, dark/light theme persistence, account registration, bookmark add/remove.
-- Ollama Cloud is configured against `https://ollama.com/v1` (model `gpt-oss:120b`). The supplied free key was re-tested and still returns `HTTP 402 Payment Required — Add usage credits or subscribe` for every chat model, so live requests currently fall back to `local_extractive`; `/health`, AI Analysis and Settings surface the 402 message. Once credits/subscription are added to that Ollama account, no code change is needed. No local LLM is configured or used.
+- OpenRouter cloud LLM is active with `AI_PROVIDER=openrouter` and `AI_MODEL=nvidia/nemotron-3.5-super-vl:free` (OpenRouter reports `provider=Nvidia`, price 0). Live results: all three event syntheses generated with `ai:openrouter:nvidia/nemotron-3.5-super-vl:free` in 3.3–6.8s (cached repeat 18ms), and an article brief in 2.6s (cached repeat 6ms). Event 2 surfaced conflicting casualty figures (Al Jazeera at least 12 dead; Economic Times, NDTV and Times of India at least 27 dead) with per-publisher citations. Hidden reasoning is disabled for this model because with reasoning enabled it consumed the whole token budget; responses cut off by the token limit are rejected and fall back. `/health`, AI Analysis, Event Detail and Settings show the cloud provider as configured with no provider errors; articles without a publisher summary still use the local extractive brief. No local LLM is configured or used.
 
 Not performed here (needs your accounts/secrets): actual deployment to Supabase/Render/Vercel, execution of `migrations/001_initial_schema.sql` against a live Supabase project, and the scheduled GitHub Actions run.
 
@@ -405,7 +406,7 @@ Not performed here (needs your accounts/secrets): actual deployment to Supabase/
 - **Unavailable publishers are not covered.** Reuters, AP and The Indian Express are not collected automatically; the app says so wherever coverage is described. No scraping bypass is implemented.
 - **No bias scores.** The comparison page highlights differences in wording and reported details; it deliberately does not rate bias or decide which account is true.
 - **AI can be wrong.** Read outputs as aids, check cited publishers, and verify with original sources. The UI repeats this disclaimer.
-- **Cloud LLM requires active credits.** Ollama Cloud no longer has a free tier; without credits (or another provider key) requests return HTTP 402/401, are shown in the UI, and summaries fall back to local extractive output. Caches are in memory per backend process and are lost on restart. On Render free tier, the backend sleeps after inactivity, so any in-memory cache starts cold.
+- **Cloud LLM depends on third-party quotas and keys.** OpenRouter free models have request/day limits and can be rate-limited or unavailable; provider errors (401/402/429/timeouts) are shown in `/health`, AI Analysis and Settings, and summaries fall back to local extractive output. OpenRouter bills paid models, and Ollama Cloud has no free tier (HTTP 402 without credits). Caches are in memory per backend process and are lost on restart; on Render free tier the backend sleeps after inactivity, so caches start cold.
 - **Scheduled collection depends on free-tier uptime and GitHub cron reliability.** If the backend is asleep or the workflow is delayed, the latest collection timestamp shows the gap.
 - **Rate limiter is per-instance and in-memory.** It is a basic abuse guard, not a distributed edge limiter.
 - **Auth is minimal.** PBKDF2-HMAC-SHA256 password hashing, JWT bearer tokens, no email verification/password reset/refresh-token rotation. Use a unique password; not intended for sensitive data.

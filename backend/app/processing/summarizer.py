@@ -40,7 +40,7 @@ SYSTEM_PROMPT = (
 # from being regenerated on every page view. Keys include the source text and the
 # provider/model configuration, so new articles or a config change invalidate them.
 # Disabled under pytest so tests always exercise the live code path.
-_CACHE_SCHEMA_VERSION = "v3"
+_CACHE_SCHEMA_VERSION = "v4"
 _CACHE_MAX_ENTRIES = 128
 _AI_CACHE_TTL_SECONDS = 3600.0
 _AI_FAILURE_CACHE_TTL_SECONDS = 120.0
@@ -161,7 +161,9 @@ def summarize_article_ai(article: Article) -> tuple[str, str]:
         "using the text above. Do not add facts."
     )
     try:
-        text = generate_text(SYSTEM_PROMPT, prompt, max_tokens=140)
+        # Generous limit: reasoning-capable cloud models (e.g. Nemotron Super VL)
+        # spend part of max_tokens on hidden reasoning before writing the answer.
+        text = generate_text(SYSTEM_PROMPT, prompt, max_tokens=700)
         result = (text, f"ai:{settings.ai_provider}:{settings.ai_model}")
     except AIProviderError as exc:
         logger.warning("AI article summary failed, using local fallback: %s", exc)
@@ -282,7 +284,7 @@ def generate_event_summary(session: Session, event: Event, use_ai: bool = True) 
             "confirmed. End with a one-line note on what is not confirmed."
         )
         try:
-            overview = generate_text(SYSTEM_PROMPT, prompt, max_tokens=320)
+            overview = generate_text(SYSTEM_PROMPT, prompt, max_tokens=900)
             generated_by = f"ai:{settings.ai_provider}:{settings.ai_model}"
             cache_ttl = _AI_CACHE_TTL_SECONDS
         except AIProviderError as exc:

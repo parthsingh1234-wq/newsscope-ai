@@ -154,3 +154,76 @@ def test_ollama_cloud_requires_key_but_local_default_base_url_does_not(monkeypat
     )
     assert ai_is_configured() is True
     assert ai_status()["local"] is True
+
+
+def test_openrouter_defaults_to_cloud_endpoint_and_flags_truncated_responses(monkeypatch):
+    secret = "sk-or-v1-test-key"
+    monkeypatch.setattr(
+        ai_provider,
+        "get_settings",
+        lambda: _settings(
+            ai_provider="openrouter",
+            ai_api_key=secret,
+            ai_model="nvidia/nemotron-3.5-super-vl:free",
+            ai_base_url="",
+        ),
+    )
+    FakeClient.calls = []
+    FakeClient.response = FakeResponse(
+        200,
+        {
+            "choices": [
+                {
+                    "finish_reason": "stop",
+                    "message": {"content": "Summary [1]", "reasoning": "hidden"},
+                }
+            ]
+        },
+    )
+    monkeypatch.setattr(ai_provider.httpx, "Client", FakeClient)
+
+    status = ai_status()
+    assert status["configured"] is True
+    assert status["provider"] == "openrouter"
+    assert status["mode"] == "remote_ai"
+    assert status["local"] is False
+    assert status["model"] == "nvidia/nemotron-3.5-super-vl:free"
+
+    assert generate_text("system", "user", max_tokens=900) == "Summary [1]"
+    call = FakeClient.calls[0]
+    assert call["url"] == "https://openrouter.ai/api/v1/chat/completions"
+    assert call["headers"]["Authorization"] == f"Bearer {secret}"
+    assert call["headers"]["X-Title"] == "NewsScope AI"
+    assert call["json"]["model"] == "nvidia/nemotron-3.5-super-vl:free"
+    assert call["json"]["max_tokens"] == 900
+    assert call["json"]["reasoning"] == {"enabled": False}
+
+    # A response cut off by the token limit (e.g. reasoning used up max_tokens)
+    # must raise so the caller falls back instead of showing a partial summary.
+    FakeClient.response = FakeResponse(
+        200,
+        {
+            "choices": [
+                {
+                    "finish_reason": "length",
+                    "message": {"content": "At least", "reasoning": "long reasoning"},
+                }
+            ]
+        },
+    )
+    with pytest.raises(AIProviderError) as excinfo:
+        generate_text("system", "user", max_tokens=100)
+    assert "cut off by the token limit" in str(excinfo.value)
+    after = ai_status()
+    assert "cut off by the token limit" in after["last_error"]
+    assert secret not in after["last_error"]
+
+
+def test_openrouter_without_key_is_not_configured(monkeypatch):
+    monkeypatch.setattr(
+        ai_provider,
+        "get_settings",
+        lambda: _settings(ai_provider="openrouter", ai_api_key="", ai_base_url=""),
+    )
+    assert ai_is_configured() is False
+    assert ai_status()["mode"] == "local_extractive_fallback"
