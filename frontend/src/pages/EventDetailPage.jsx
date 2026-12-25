@@ -162,7 +162,7 @@ export default function EventDetailPage() {
             ) : summary ? (
               <>
                 <div className="rounded-xl border border-accent-500/25 bg-accent-500/[0.06] p-4">
-                  <p className="text-sm leading-relaxed text-slate-700 dark:text-slate-200">{summary.overview}</p>
+                  <p className="whitespace-pre-line text-sm leading-relaxed text-slate-700 dark:text-slate-200">{summary.overview}</p>
                 </div>
 
                 {summary.key_developments?.length ? (

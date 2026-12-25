@@ -1,9 +1,10 @@
 """Cross-media comparison and summarization tests."""
 from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
 
 from app.models.models import Event, EventArticle
 from app.processing.comparison import analyze_event_coverage
-from app.processing.summarizer import generate_event_summary
+from app.processing.summarizer import clear_ai_caches, generate_event_summary
 from app.services.ai_provider import AIProviderError
 from tests.conftest import make_article
 
@@ -137,3 +138,45 @@ def test_ai_summary_uses_provider_and_falls_back_on_error(db, seeded_sources, mo
     fallback = generate_event_summary(db, event)
     assert fallback.generated_by == "local_extractive"
     assert "automatically generated" in fallback.caveats.lower()
+
+
+def test_ai_event_summary_is_cached_and_invalidated_when_sources_change(db, seeded_sources, monkeypatch):
+    event, _, _, _ = _build_event(db, seeded_sources)
+    settings = SimpleNamespace(
+        environment="development",
+        ai_provider="ollama",
+        ai_model="llama3.1:8b",
+        ai_base_url="http://127.0.0.1:11434/v1",
+    )
+    monkeypatch.setattr("app.processing.summarizer.get_settings", lambda: settings)
+    monkeypatch.setattr("app.processing.summarizer.ai_is_configured", lambda: True)
+    calls = {"n": 0}
+
+    def fake_generate(system_prompt, user_prompt, max_tokens=700):
+        calls["n"] += 1
+        return f"AI synthesis {calls['n']} based on the cited reports [1]."
+
+    monkeypatch.setattr("app.processing.summarizer.generate_text", fake_generate)
+    clear_ai_caches()
+    try:
+        first = generate_event_summary(db, event)
+        second = generate_event_summary(db, event)
+        assert first.generated_by == "ai:ollama:llama3.1:8b"
+        assert second.generated_by == "ai:ollama:llama3.1:8b"
+        assert second.overview == first.overview
+        assert calls["n"] == 1
+
+        # A new report joining the event changes the cache key and regenerates.
+        extra = make_article(
+            db,
+            next(s for s in seeded_sources if s.slug == "the-hindu"),
+            "Defence spending plan draws mixed reaction",
+            "Analysts debated the defence spending increase announced on Tuesday.",
+        )
+        db.add(EventArticle(event_id=event.id, article_id=extra.id, similarity_score=0.7))
+        db.commit()
+        third = generate_event_summary(db, event)
+        assert calls["n"] == 2
+        assert third.overview == "AI synthesis 2 based on the cited reports [1]."
+    finally:
+        clear_ai_caches()

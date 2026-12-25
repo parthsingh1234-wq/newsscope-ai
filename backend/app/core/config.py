@@ -67,7 +67,8 @@ class Settings(BaseSettings):
     trending_window_hours: int = 48
 
     # AI provider (optional). "none" keeps everything local and extractive.
-    ai_provider: str = "none"  # none | openai | gemini | openai_compatible
+    # "ollama" talks to Ollama's OpenAI-compatible /v1 endpoint (local by default).
+    ai_provider: str = "none"  # none | ollama | openai | gemini | openai_compatible
     ai_api_key: str = ""
     ai_model: str = "gpt-4o-mini"
     ai_base_url: str = "https://api.openai.com/v1"

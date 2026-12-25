@@ -423,10 +423,24 @@ export default function SettingsPage() {
             <CheckRow
               ok={deps.ai_provider?.configured === true}
               label="AI summarisation provider"
-              value={deps.ai_provider?.mode === 'remote_ai' ? `Remote LLM (${deps.ai_provider.provider})` : 'Local extractive fallback'}
+              value={
+                deps.ai_provider?.mode === 'local_llm'
+                  ? `Ollama (local)${deps.ai_provider.model ? ` · ${deps.ai_provider.model}` : ''}`
+                  : deps.ai_provider?.mode === 'remote_ai'
+                    ? `LLM (${deps.ai_provider.provider}${deps.ai_provider.model ? ` · ${deps.ai_provider.model}` : ''})`
+                    : 'Local extractive fallback'
+              }
               detail={
                 deps.ai_provider?.configured
-                  ? 'Prompts are grounded in collected text; provider failures automatically fall back to the local summariser.'
+                  ? `${
+                      deps.ai_provider.mode === 'local_llm'
+                        ? 'A local Ollama model writes summaries on this machine. First generation can take up to a minute on CPU and is then cached in memory. '
+                        : 'Prompts are grounded in collected text; provider failures automatically fall back to the local summariser. '
+                    }${
+                      deps.ai_provider.last_error
+                        ? `Last attempt failed and fell back: ${deps.ai_provider.last_error}`
+                        : 'No provider errors recorded.'
+                    }`
                   : 'No AI API key is configured, which is fully supported. Event summaries and article briefs are assembled locally from collected headlines and summaries with citations. Set AI_PROVIDER and the matching key on the backend to enable a hosted LLM.'
               }
             />

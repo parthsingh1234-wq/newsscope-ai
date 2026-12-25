@@ -19,7 +19,7 @@ from app.database.session import SessionLocal, init_db
 from app.models.models import Article, Event, Source
 from app.processing.embeddings import get_embedding_service
 from app.schemas.schemas import SourceStatusResponse
-from app.services.ai_provider import ai_is_configured
+from app.services.ai_provider import ai_status
 from app.services.analytics import get_source_status
 
 logger = logging.getLogger(__name__)
@@ -163,11 +163,7 @@ def create_app() -> FastAPI:
             payload["dependencies"]["embeddings"] = get_embedding_service().info()
         except Exception as exc:
             payload["dependencies"]["embeddings"] = {"status": "error", "error": str(exc)}
-        payload["dependencies"]["ai_provider"] = {
-            "configured": ai_is_configured(),
-            "provider": s.ai_provider,
-            "mode": "remote_ai" if ai_is_configured() else "local_extractive_fallback",
-        }
+        payload["dependencies"]["ai_provider"] = ai_status()
         payload["status"] = "ok" if db_ok else "degraded"
         if not db_ok:
             return JSONResponse(status_code=503, content=payload)

@@ -111,7 +111,7 @@ export default function ArticleBriefModal({ article, onClose }) {
                         {brief.generated_by}
                       </span>
                     </div>
-                    <p className="text-sm leading-relaxed text-slate-700 dark:text-slate-200">{brief.summary}</p>
+                    <p className="whitespace-pre-line text-sm leading-relaxed text-slate-700 dark:text-slate-200">{brief.summary}</p>
                   </div>
 
                   {brief.entities?.length ? (

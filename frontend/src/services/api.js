@@ -73,7 +73,7 @@ export function normalizeError(error) {
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-async function request(path, { method = 'GET', params, data, headers, retry = true } = {}) {
+async function request(path, { method = 'GET', params, data, headers, retry = true, timeout } = {}) {
   const attempt = async () =>
     http.request({
       url: path,
@@ -81,6 +81,7 @@ async function request(path, { method = 'GET', params, data, headers, retry = tr
       params: params ? cleanParams(params) : undefined,
       data,
       headers,
+      ...(timeout ? { timeout } : {}),
     });
   try {
     const response = await attempt();
@@ -105,10 +106,12 @@ export const api = {
   getAnalytics: () => request('/analytics'),
   listArticles: (params = {}) => request('/articles', { params }),
   getArticle: (id) => request(`/articles/${id}`),
-  getArticleSummary: (id) => request(`/articles/${id}/summary`),
+  // These two endpoints can call an LLM (local CPU Ollama can take up to a minute),
+  // so they use a longer client timeout than the normal API calls.
+  getArticleSummary: (id) => request(`/articles/${id}/summary`, { timeout: 190000 }),
   search: (params = {}) => request('/search', { params }),
   listEvents: (params = {}) => request('/events', { params }),
-  getEvent: (id) => request(`/events/${id}`),
+  getEvent: (id) => request(`/events/${id}`, { timeout: 190000 }),
   getComparison: (id) => request(`/events/${id}/comparison`),
   getTrending: (params = {}) => request('/trending', { params }),
   getSources: (params = {}) => request('/sources', { params }),

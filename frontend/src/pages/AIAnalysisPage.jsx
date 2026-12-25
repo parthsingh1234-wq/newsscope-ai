@@ -37,6 +37,12 @@ const MODE_COPY = {
     description:
       'Summaries are assembled on the backend from the collected headlines and publisher summaries only. Every sentence is linked to the report it came from. No text is invented, and no data leaves your deployment.',
   },
+  local_llm: {
+    title: 'Local Ollama model with extractive fallback',
+    badge: 'Local LLM configured',
+    description:
+      'A local Ollama model generates summaries on this machine. Prompts are restricted to the collected headlines and summaries, require uncertainty to be stated and conflicting reports to be flagged. Generated summaries are cached in memory, and any provider error falls back to the local extractive summary.',
+  },
   remote_ai: {
     title: 'Remote LLM with local fallback',
     badge: 'LLM configured',
@@ -65,6 +71,7 @@ function EngineStatusCard({ health }) {
               <p className="text-sm font-semibold text-slate-900 dark:text-white">{copy.title}</p>
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 Provider: <span className="font-mono">{ai.provider || 'none'}</span>
+                {ai.model ? <span className="font-mono"> · {ai.model}</span> : null}
               </p>
             </div>
             <span
@@ -76,6 +83,15 @@ function EngineStatusCard({ health }) {
             </span>
           </div>
           <p className="mt-3 text-sm leading-relaxed text-slate-600 dark:text-slate-300">{copy.description}</p>
+          {remote && ai.last_error ? (
+            <p
+              className="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs leading-relaxed text-amber-800 dark:text-amber-200"
+              role="status"
+            >
+              The last LLM attempt failed, so the extractive fallback was used:{' '}
+              <span className="break-words font-mono">{ai.last_error}</span>
+            </p>
+          ) : null}
           <div className="mt-4 grid gap-2 text-xs text-slate-500 dark:text-slate-400 sm:grid-cols-2">
             <div className="rounded-lg bg-slate-50 px-3 py-2 dark:bg-ink-850/70">
               <span className="font-semibold text-slate-700 dark:text-slate-200">Embeddings</span>
@@ -202,7 +218,7 @@ function EventSynthesis({ eventId, onChange }) {
 
                 {detail.data.summary ? (
                   <>
-                    <p className="mt-4 rounded-xl border border-accent-500/25 bg-accent-500/[0.06] p-4 text-sm leading-relaxed text-slate-700 dark:text-slate-200">
+                    <p className="mt-4 whitespace-pre-line rounded-xl border border-accent-500/25 bg-accent-500/[0.06] p-4 text-sm leading-relaxed text-slate-700 dark:text-slate-200">
                       {detail.data.summary.overview}
                     </p>
 

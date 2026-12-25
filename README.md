@@ -14,7 +14,7 @@ It is built to be honest by design: it never fabricates articles, never reproduc
 - **Explore News** — hybrid search combining semantic similarity (60%) and keyword relevance (40%), with pure semantic and keyword modes, publisher/category/region/date filters and per-result score breakdowns.
 - **Event clusters** — agglomerative cosine clustering with a 72-hour window, named-entity overlap, centroid validation and a two-publisher minimum. Syndicated copies stay attached to their original instead of becoming fake events.
 - **Coverage comparison** — for each corroborated event: who covered it, shared claims, single-publisher claims, differing accounts (conflicting numbers/negations), distinctive framing keywords, common topics, publication timeline and entities. It never rates or labels publishers.
-- **AI analysis** — cited event synthesis and article briefs. Works with no API key using local extractive summarization; an optional OpenAI, OpenAI-compatible or Gemini provider can be enabled server-side with automatic fallback.
+- **AI analysis** — cited event synthesis and article briefs. Works with no API key using local extractive summarization; an optional Ollama (local or cloud), OpenAI, OpenAI-compatible or Gemini provider can be enabled server-side with automatic fallback and in-memory result caching.
 - **Trending topics** — entity- and keyword-aware ranking over 24h/48h/3d/7d windows, weighted by volume, publisher breadth and recency, with generic headline vocabulary filtered out.
 - **Accounts & bookmarks** — email/password registration, JWT sessions and private bookmarks. Reading, search, clusters and comparisons need no account.
 - **Operations dashboard** — live backend health, embedding engine status, source status table and admin actions (collect / reprocess) protected by an API key.
@@ -71,7 +71,7 @@ newsscope-ai/
 │   ├── migrations/
 │   │   ├── 001_initial_schema.sql   # PostgreSQL/Supabase schema + indexes
 │   │   └── 002_pgvector_optional.sql# optional, not yet read by the app
-│   ├── tests/                   # 45 pytest tests
+│   ├── tests/                   # 49 pytest tests
 │   ├── requirements.txt
 │   ├── requirements-ai.txt      # optional sentence-transformers + torch
 │   ├── .env.example
@@ -165,7 +165,7 @@ Open <http://localhost:5173>. The frontend defaults to `http://localhost:8000` w
 ### 3. Tests
 
 ```powershell
-# Backend (45 tests)
+# Backend (49 tests)
 cd backend
 .\.venv\Scripts\python.exe -m pytest -q
 
@@ -194,8 +194,8 @@ Backend tests cover RSS parsing, normalization, URL/text dedupe, embeddings and 
 | `RATE_LIMIT_REQUESTS` / `RATE_LIMIT_WINDOW_SECONDS` | `240` / `60` | Per-IP in-memory sliding window (`/`, `/health`, docs excluded) |
 | `EMBEDDING_MODE` | `lightweight` | `lightweight` (hashing, 384 dims) or `sentence_transformers` (auto-falls back with a visible reason) |
 | `EMBEDDING_MODEL` | `all-MiniLM-L6-v2` | Model used when `sentence_transformers` mode is active |
-| `AI_PROVIDER` | `none` | `none`, `openai`, `openai_compatible`, `gemini` |
-| `AI_API_KEY`, `AI_MODEL`, `AI_BASE_URL` | — | Optional hosted LLM configuration; kept server-side only |
+| `AI_PROVIDER` | `none` | `none`, `ollama`, `openai`, `openai_compatible`, `gemini` |
+| `AI_API_KEY`, `AI_MODEL`, `AI_BASE_URL`, `AI_TIMEOUT_SECONDS` | — / `30` | Optional LLM configuration; kept server-side only |
 | `AUTO_CREATE_TABLES`, `SEED_SOURCES_ON_STARTUP` | `true` | Startup schema creation and source seeding |
 | `CLUSTER_*`, `NEAR_DUPLICATE_THRESHOLD`, `SEARCH_DEFAULT_*` | tuned defaults | Processing thresholds |
 
@@ -251,7 +251,7 @@ Errors use `{ "detail": "..." }`. Validation errors return 422; not found 404; u
 4. **Semantic search** — candidate articles (up to `SEARCH_MAX_CANDIDATES`) are scored by cosine similarity to the query embedding and by keyword overlap; hybrid mode blends semantic 60% / keyword 40%, with a configurable minimum relevance threshold and graceful keyword fallback if embeddings are missing.
 5. **Event clustering** — recent non-duplicate articles are grouped with agglomerative clustering (cosine, average linkage, distance threshold 0.42). Groups are validated by publication-time spread (72h window), shared entities, centroid similarity, and a minimum of 2 articles from 2 publishers. In lightweight hashing mode an additional token-overlap gate reduces false joins. Duplicates attach to the same event as their original.
 6. **Comparison** — sentences from member headlines/summaries are clustered by token overlap to find shared claims and single-publisher claims; numeric and negation differences are surfaced as “where accounts differ”. Distinctive terms are computed per publisher relative to the rest of the cluster. Output includes a disclaimer and source links; it makes no bias judgment.
-7. **Summarization** — local extractive summarizer builds cited event syntheses and article briefs strictly from collected headlines/summaries; each point carries its publisher and link. When an AI provider is configured, prompts restrict the model to the supplied reports, require uncertainty and conflicting reports to be preserved, and fall back to local output on any error. Outputs are labelled `local_extractive` or with the provider/model name.
+7. **Summarization** — local extractive summarizer builds cited event syntheses and article briefs strictly from collected headlines/summaries; each point carries its publisher and link. When an AI provider is configured, prompts restrict the model to the supplied reports, require uncertainty and conflicting reports to be preserved, and fall back to local output on any error. Outputs are labelled `local_extractive` or `ai:<provider>:<model>`. AI results are cached in memory for one hour (keyed by the member reports and provider configuration); fallback results are cached for two minutes.
 8. **Trending** — entities and a curated set of evergreen keywords are scored across the selected window by article count, publisher breadth and recency, with generic headline words filtered out and token variants collapsed.
 
 ---
@@ -352,7 +352,37 @@ Add two repository secrets (**Settings → Secrets and variables → Actions**):
 
 ## Optional AI provider
 
-By default `AI_PROVIDER=none`: event synthesis and article briefs are generated locally from collected headlines/summaries with citations, no key and no external calls. To enable a hosted LLM, set on the backend:
+By default `AI_PROVIDER=none`: event synthesis and article briefs are generated locally from collected headlines/summaries with citations, no key and no external calls.
+
+### Ollama (local or cloud)
+
+Ollama exposes an OpenAI-compatible API, so it uses `AI_PROVIDER=ollama`.
+
+**Local Ollama — free, runs on your machine.** This is the recommended free setup:
+
+```env
+AI_PROVIDER=ollama
+AI_BASE_URL=http://127.0.0.1:11434/v1
+AI_MODEL=llama3.1:8b          # any model shown by `ollama list`
+AI_API_KEY=ollama             # ignored by local Ollama, required by the client
+AI_TIMEOUT_SECONDS=180
+```
+
+On a CPU-only machine the first event synthesis can take 30–60 seconds and article briefs around 10 seconds. Results are cached in memory after the first call, so repeat page views are instant. The Event Detail, AI Analysis and article brief UI wait up to 190 seconds for these requests. If Ollama is not running, generation fails fast and the app falls back to the local extractive summarizer.
+
+**Ollama Cloud — requires usage credits.** As of December 2026 Ollama no longer offers free cloud inference: every chat model tested (`gpt-oss:120b`, `gpt-oss:20b`, `gemma4:31b`, `deepseek-v4.1-flash`, and the rest) returned `HTTP 402 Payment Required — Add usage credits or subscribe` using a free key. To use it, add credits/subscription at ollama.com and configure:
+
+```env
+AI_PROVIDER=ollama
+AI_BASE_URL=https://ollama.com/v1
+AI_MODEL=gpt-oss:120b         # any id returned by GET https://ollama.com/v1/models
+AI_API_KEY=your-ollama-cloud-key
+AI_TIMEOUT_SECONDS=60
+```
+
+When a cloud key has no credits, `/health`, AI Analysis and Settings show the provider's error (`HTTP 402: Add usage credits or subscribe…`) and summaries fall back to `local_extractive`. Keys stay server-side and are never sent to the browser.
+
+### Other hosted providers
 
 ```env
 AI_PROVIDER=openai            # openai | openai_compatible | gemini
@@ -361,7 +391,7 @@ AI_MODEL=gpt-4o-mini          # any model supported by your endpoint
 AI_BASE_URL=https://api.openai.com/v1
 ```
 
-For Gemini use `AI_PROVIDER=gemini`, a Gemini API key and a Gemini model name. For OpenAI-compatible endpoints set `AI_BASE_URL` to the provider's base URL. Keys stay server-side and are never sent to the browser. If the provider is not configured, times out, or returns malformed output, the service automatically falls back to the local summarizer and reports the engine used. The prompt instructs the model to use only the supplied reports, preserve uncertainty and conflicting reports, and avoid inventing facts.
+For Gemini use `AI_PROVIDER=gemini`, a Gemini API key and a Gemini model name. For other OpenAI-compatible free tiers (Groq, OpenRouter free models, etc.) set `AI_PROVIDER=openai_compatible` and `AI_BASE_URL` to the provider's base URL. If the provider is not configured, times out, or returns an error, the service automatically falls back to the local summarizer and reports the engine used. The prompt instructs the model to use only the supplied reports, preserve uncertainty and conflicting reports, and avoid inventing facts.
 
 ---
 
@@ -369,11 +399,12 @@ For Gemini use `AI_PROVIDER=gemini`, a Gemini API key and a Gemini model name. F
 
 Verified locally in this repository:
 
-- Backend: **45/45 pytest tests pass**.
+- Backend: **49/49 pytest tests pass**.
 - Frontend: **36/36 Vitest tests pass**; production build succeeds (`vite build`, code-split chunks).
 - Real collection against live feeds: 360 articles stored across 11 active publishers and 3 events clustered, with 0 missing embeddings at the time of testing; counts change as feeds update.
 - Live local server smoke test: all required endpoints plus auth/bookmarks/admin protections, 401/403/404/409/422 handling and CORS headers.
 - Browser check of the running UI: Overview, Explore (search from the hero bar), Global, India, Event Clusters, Event detail, Coverage Comparison, AI Analysis, Trending, Bookmarks, Settings, 404 page, dark/light theme persistence, account registration, bookmark add/remove.
+- Ollama AI analysis: local `llama3.1:8b` generated syntheses for all three event clusters (first calls 34–44s, cached repeats ~0.02s) and an article brief (first call 10.4s, cached repeat 0.01s), citing publishers and flagging conflicting casualty figures. Ollama Cloud was probed with a free key and rejected every chat model with HTTP 402; the error is surfaced and the local extractive fallback is used automatically.
 
 Not performed here (needs your accounts/secrets): actual deployment to Supabase/Render/Vercel, execution of `migrations/001_initial_schema.sql` against a live Supabase project, and the scheduled GitHub Actions run.
 
@@ -388,6 +419,7 @@ Not performed here (needs your accounts/secrets): actual deployment to Supabase/
 - **Unavailable publishers are not covered.** Reuters, AP and The Indian Express are not collected automatically; the app says so wherever coverage is described. No scraping bypass is implemented.
 - **No bias scores.** The comparison page highlights differences in wording and reported details; it deliberately does not rate bias or decide which account is true.
 - **AI can be wrong.** Read outputs as aids, check cited publishers, and verify with original sources. The UI repeats this disclaimer.
+- **Local LLM speed and hosting.** Local Ollama on this CPU-only machine generates at roughly 3–4 tokens/second, so uncached summaries take tens of seconds; outputs are cached in memory per backend process and are lost on restart. A Render instance cannot reach an Ollama server on your laptop—use a hosted provider key there, or accept the local extractive fallback. Ollama Cloud no longer has a free tier (HTTP 402 without credits).
 - **Scheduled collection depends on free-tier uptime and GitHub cron reliability.** If the backend is asleep or the workflow is delayed, the latest collection timestamp shows the gap.
 - **Rate limiter is per-instance and in-memory.** It is a basic abuse guard, not a distributed edge limiter.
 - **Auth is minimal.** PBKDF2-HMAC-SHA256 password hashing, JWT bearer tokens, no email verification/password reset/refresh-token rotation. Use a unique password; not intended for sensitive data.
