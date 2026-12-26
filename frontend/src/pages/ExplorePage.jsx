@@ -6,6 +6,7 @@ import {
   Compass,
   Filter,
   Gauge,
+  Globe2,
   RotateCcw,
   Search,
   SlidersHorizontal,
@@ -50,6 +51,7 @@ export default function ExplorePage() {
   const [mode, setMode] = useState('hybrid');
   const [threshold, setThreshold] = useState(0.08);
   const [showAdvanced, setShowAdvanced] = useState(false);
+  const [liveRefreshNonce, setLiveRefreshNonce] = useState(0);
   const [filters, setFilters] = useState({
     publisher: '',
     category: '',
@@ -57,6 +59,7 @@ export default function ExplorePage() {
     date_from: '',
     date_to: '',
     include_duplicates: true,
+    with_content: false,
   });
   const [briefArticle, setBriefArticle] = useState(null);
 
@@ -77,6 +80,9 @@ export default function ExplorePage() {
         date_from: filters.date_from ? new Date(filters.date_from).toISOString() : undefined,
         date_to: filters.date_to ? new Date(`${filters.date_to}T23:59:59`).toISOString() : undefined,
         include_duplicates: filters.include_duplicates,
+        with_content: filters.with_content || undefined,
+        live: true,
+        force_live: liveRefreshNonce > 0 ? true : undefined,
       }),
     [
       urlQuery,
@@ -89,6 +95,8 @@ export default function ExplorePage() {
       filters.date_from,
       filters.date_to,
       filters.include_duplicates,
+      filters.with_content,
+      liveRefreshNonce,
     ],
     { immediate: Boolean(urlQuery) },
   );
@@ -101,9 +109,10 @@ export default function ExplorePage() {
       setSearchParams(next, { replace: true });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, threshold, filters.publisher, filters.category, filters.region, filters.date_from, filters.date_to, filters.include_duplicates]);
+  }, [mode, threshold, filters.publisher, filters.category, filters.region, filters.date_from, filters.date_to, filters.include_duplicates, filters.with_content]);
 
   const runSearch = (query) => {
+    setLiveRefreshNonce(0);
     const next = new URLSearchParams();
     next.set('q', query);
     setSearchParams(next);
@@ -125,6 +134,7 @@ export default function ExplorePage() {
       date_from: '',
       date_to: '',
       include_duplicates: true,
+      with_content: false,
     });
   };
 
@@ -137,6 +147,7 @@ export default function ExplorePage() {
         filters.date_from,
         filters.date_to,
         filters.include_duplicates === false ? 'no-dup' : '',
+        filters.with_content ? 'with-content' : '',
       ].filter(Boolean).length,
     [filters],
   );
@@ -211,8 +222,19 @@ export default function ExplorePage() {
 
               <button
                 type="button"
-                onClick={() => setShowAdvanced((v) => !v)}
+                onClick={() => setLiveRefreshNonce((n) => n + 1)}
+                disabled={searchState.loading}
                 className="btn-secondary ml-auto"
+                title="Query Bing News and Google News live for fresh global articles matching this search"
+              >
+                <Globe2 className="h-4 w-4 text-accent-600 dark:text-accent-400" />
+                {searchState.loading ? 'Searching web…' : 'Search live web'}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setShowAdvanced((v) => !v)}
+                className="btn-secondary"
                 aria-expanded={showAdvanced}
               >
                 <SlidersHorizontal className="h-4 w-4" />
@@ -279,16 +301,27 @@ export default function ExplorePage() {
                     className="input"
                   />
                 </label>
-                <div className="flex items-end justify-between gap-3">
-                  <label className="flex cursor-pointer items-center gap-2 pb-2 text-sm text-slate-700 dark:text-slate-200">
-                    <input
-                      type="checkbox"
-                      checked={filters.include_duplicates}
-                      onChange={(event) => setFilters((f) => ({ ...f, include_duplicates: event.target.checked }))}
-                      className="h-4 w-4 rounded border-slate-300 text-accent-600 focus:ring-accent-500 dark:border-ink-600 dark:bg-ink-850"
-                    />
-                    Include syndicated copies
-                  </label>
+                <div className="flex flex-wrap items-end justify-between gap-3">
+                  <div className="flex flex-wrap items-center gap-4 pb-2">
+                    <label className="flex cursor-pointer items-center gap-2 text-sm text-slate-700 dark:text-slate-200">
+                      <input
+                        type="checkbox"
+                        checked={filters.with_content}
+                        onChange={(event) => setFilters((f) => ({ ...f, with_content: event.target.checked }))}
+                        className="h-4 w-4 rounded border-slate-300 text-accent-600 focus:ring-accent-500 dark:border-ink-600 dark:bg-ink-850"
+                      />
+                      Full text only
+                    </label>
+                    <label className="flex cursor-pointer items-center gap-2 text-sm text-slate-700 dark:text-slate-200">
+                      <input
+                        type="checkbox"
+                        checked={filters.include_duplicates}
+                        onChange={(event) => setFilters((f) => ({ ...f, include_duplicates: event.target.checked }))}
+                        className="h-4 w-4 rounded border-slate-300 text-accent-600 focus:ring-accent-500 dark:border-ink-600 dark:bg-ink-850"
+                      />
+                      Include syndicated copies
+                    </label>
+                  </div>
                   <button type="button" onClick={resetFilters} className="btn-ghost px-2.5 py-1.5 text-xs" disabled={activeFilterCount === 0}>
                     <RotateCcw className="h-3.5 w-3.5" /> Reset
                   </button>
@@ -296,6 +329,16 @@ export default function ExplorePage() {
               </div>
             ) : null}
           </div>
+
+          {/* Live global discovery notice */}
+          {data?.live_search_used && data?.live_search_note && !searchState.loading ? (
+            <div className="flex items-center gap-2 rounded-xl border border-emerald-500/25 bg-emerald-500/[0.07] px-4 py-2.5 text-xs text-emerald-800 dark:text-emerald-200">
+              <Globe2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+              <span>
+                <strong className="font-semibold">Live global discovery:</strong> {data.live_search_note}
+              </span>
+            </div>
+          ) : null}
 
           {/* Result meta */}
           {data && !searchState.loading ? (
@@ -363,22 +406,21 @@ export default function ExplorePage() {
             <div>
               <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">Meaning, not just keywords</p>
               <p className="mt-1 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-                Every collected headline and summary is converted into a vector embedding. Queries are embedded the same way so
+                Every collected headline, summary and full article text when available (publicly extracted or publisher-provided in its RSS feed) is converted into a vector embedding. Queries are embedded the same way so
                 “border standoff” can find “Himalayan tensions” even without the same words.
               </p>
             </div>
             <div>
               <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">Hybrid scoring</p>
               <p className="mt-1 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-                Results blend semantic similarity with keyword boosts for terms in the headline and summary. You can compare all
+                Results blend semantic similarity with keyword boosts for terms in the headline, summary and article text when available. You can compare all
                 three scores on every card and switch modes.
               </p>
             </div>
             <div>
-              <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">Transparent fallback</p>
+              <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">Live global web discovery</p>
               <p className="mt-1 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-                If the embedding model is unavailable, search automatically falls back to keyword matching and says so instead of
-                failing.
+                Searching a person or topic outside our top-stories feeds — like “Harry Brook” — automatically searches Bing News &amp; Google News worldwide, extracts article text where publishers allow, and indexes direct publisher links immediately (Google News links stay as headline-only records pointing to Google News).
               </p>
             </div>
           </div>

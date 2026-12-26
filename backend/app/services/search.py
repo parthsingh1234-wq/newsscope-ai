@@ -26,14 +26,25 @@ def normalize_query(query: str) -> str:
 
 
 def keyword_match(query: str, article: Article) -> tuple[float, list[str]]:
-    """Return (normalized keyword score 0..1, matched terms)."""
+    """Return (normalized keyword score 0..1, matched terms).
+
+    Strongly boosts exact multi-word phrase matches and full-query-term coverage
+    so entity queries like ``harry brook`` do not get polluted by partial matches
+    such as ``Harry Potter``.
+    """
     query_tokens = list(dict.fromkeys(tokenize(query)))
     if not query_tokens:
         return 0.0, []
     title_lower = (article.title or "").lower()
     summary_lower = strip_html(article.summary or "").lower()
+    content_lower = (article.content or "").lower()[:16000]
+    tags_lower = " ".join(article.tags or []).lower()
+    source_lower = (article.source.name if article.source else "").lower()
+
     title_tokens = set(tokenize(title_lower))
     summary_tokens = set(tokenize(summary_lower))
+    content_tokens = set(tokenize(content_lower)) if content_lower else set()
+    extra_tokens = set(tokenize(f"{tags_lower} {source_lower}"))
 
     raw = 0.0
     matched: list[str] = []
@@ -42,17 +53,36 @@ def keyword_match(query: str, article: Article) -> tuple[float, list[str]]:
             raw += 2.0
             matched.append(term)
         elif term in summary_tokens:
-            raw += 1.0
+            raw += 1.2
+            matched.append(term)
+        elif term in content_tokens:
+            raw += 0.8
+            matched.append(term)
+        elif term in extra_tokens:
+            raw += 0.5
             matched.append(term)
     max_raw = 2.0 * len(query_tokens)
     score = raw / max_raw if max_raw else 0.0
 
     query_lower = normalize_whitespace(query.lower())
-    if len(query_tokens) > 1 and len(query_lower) >= 6:
+    all_matched = len(matched) == len(query_tokens)
+    phrase_hit = False
+    if len(query_tokens) > 1 and len(query_lower) >= 5:
         if query_lower in title_lower:
-            score = min(1.0, score + 0.25)
+            score = min(1.0, score + 0.45)
+            phrase_hit = True
         elif query_lower in summary_lower:
-            score = min(1.0, score + 0.1)
+            score = min(1.0, score + 0.30)
+            phrase_hit = True
+        elif query_lower in content_lower:
+            score = min(1.0, score + 0.22)
+            phrase_hit = True
+    # Penalize partial-only matches on short entity/name queries (2-3 terms)
+    # when not all terms appear anywhere in the article.
+    if not all_matched and not phrase_hit and 2 <= len(query_tokens) <= 3:
+        score *= 0.28
+    elif all_matched and len(query_tokens) >= 2:
+        score = min(1.0, score + 0.12)
     return round(min(1.0, score), 4), matched
 
 
@@ -78,6 +108,39 @@ def _apply_filters(stmt, source_id, publisher, category, region, date_from, date
     return stmt
 
 
+def _count_exact_local_hits(session: Session, normalized: str) -> int:
+    q_tokens = list(dict.fromkeys(tokenize(normalized)))
+    if not q_tokens:
+        return 0
+    if len(q_tokens) >= 2 and len(normalized) >= 5:
+        like = f"%{normalized}%"
+        return int(
+            session.scalar(
+                select(func.count(Article.id)).where(
+                    or_(
+                        Article.title.ilike(like),
+                        Article.summary.ilike(like),
+                        Article.content.ilike(like),
+                    )
+                )
+            )
+            or 0
+        )
+    like = f"%{q_tokens[0]}%"
+    return int(
+        session.scalar(
+            select(func.count(Article.id)).where(
+                or_(
+                    Article.title.ilike(like),
+                    Article.summary.ilike(like),
+                    Article.content.ilike(like),
+                )
+            )
+        )
+        or 0
+    )
+
+
 def search_articles(
     session: Session,
     query: str,
@@ -92,6 +155,9 @@ def search_articles(
     date_from: datetime | None = None,
     date_to: datetime | None = None,
     include_duplicates: bool = True,
+    with_content: bool = False,
+    live: bool = True,
+    force_live: bool = False,
     user_id: int | None = None,
 ) -> SearchResponse:
     settings = get_settings()
@@ -103,6 +169,28 @@ def search_articles(
     mode = (mode or settings.search_default_mode).lower()
     if mode not in {"hybrid", "keyword", "semantic"}:
         mode = "hybrid"
+
+    # Trigger live global web news discovery when the user forces it OR when
+    # local exact coverage for the query is sparse (e.g. searching "harry brook").
+    live_info: dict = {"used": False, "added": 0, "enriched": 0, "sources": [], "note": None}
+    can_live = (
+        live
+        and settings.live_search_enabled
+        and settings.environment.lower() not in {"test", "testing"}
+        and page == 1
+        and not source_id
+        and not publisher
+        and bool(normalized)
+    )
+    if can_live:
+        exact_hits = 0 if force_live else _count_exact_local_hits(session, normalized)
+        if force_live or exact_hits < 8:
+            try:
+                from app.services.live_search import discover_live_articles
+
+                live_info = discover_live_articles(session, normalized, force=force_live)
+            except Exception:
+                logger.exception("Live global news discovery failed for %r", normalized)
 
     fallback_used = False
     semantic_available = True
@@ -127,10 +215,13 @@ def search_articles(
             or_(
                 Article.title.ilike(f"%{normalized}%"),
                 Article.summary.ilike(f"%{normalized}%"),
+                Article.content.ilike(f"%{normalized}%"),
                 Article.embedding.is_not(None),
             )
         )
     )
+    if with_content:
+        stmt = stmt.where(Article.content.is_not(None), func.length(Article.content) >= 200)
     stmt = _apply_filters(
         stmt, source_id, publisher, category, region, date_from, date_to, include_duplicates
     )
@@ -145,6 +236,7 @@ def search_articles(
         for term in terms:
             clauses.append(Article.title.ilike(f"%{term}%"))
             clauses.append(Article.summary.ilike(f"%{term}%"))
+            clauses.append(Article.content.ilike(f"%{term}%"))
         stmt = stmt.where(or_(*clauses))
 
     candidates = list(session.scalars(stmt))
@@ -155,6 +247,7 @@ def search_articles(
     else:
         query_norm = None
 
+    q_tokens = list(dict.fromkeys(tokenize(normalized)))
     scored: list[tuple[float, SearchResult]] = []
     for article in candidates:
         kw_score, matched = keyword_match(normalized, article)
@@ -168,6 +261,7 @@ def search_articles(
             except Exception:
                 sem_score = 0.0
 
+        all_terms_hit = bool(q_tokens) and len(matched) == len(q_tokens)
         if effective_mode == "keyword":
             relevance = kw_score
             passes = kw_score > 0
@@ -175,10 +269,17 @@ def search_articles(
             relevance = sem_score
             passes = sem_score >= threshold and kw_score > 0 or sem_score >= max(threshold, 0.2)
         else:
-            relevance = 0.6 * sem_score + 0.4 * kw_score
-            passes = relevance >= threshold and (
-                kw_score > 0 or sem_score >= max(threshold, 0.25)
-            )
+            relevance = 0.52 * sem_score + 0.48 * kw_score
+            # If the user asks a 2-3 word entity query like "harry brook" and we
+            # have exact matches, prevent weak partial-word matches from sneaking in.
+            if all_terms_hit:
+                relevance = min(1.0, max(relevance, 0.65 if len(q_tokens) >= 2 else relevance))
+            if 2 <= len(q_tokens) <= 3 and not all_terms_hit and kw_score < 0.2:
+                passes = sem_score >= max(threshold, 0.42)
+            else:
+                passes = relevance >= threshold and (
+                    kw_score > 0 or sem_score >= max(threshold, 0.25)
+                )
         if not passes:
             continue
         base = ArticleOut.model_validate(article)
@@ -224,4 +325,9 @@ def search_articles(
         threshold=threshold,
         took_ms=took_ms,
         results=page_items,
+        live_search_used=bool(live_info.get("used")),
+        live_results_added=int(live_info.get("added") or 0),
+        live_results_enriched=int(live_info.get("enriched") or 0),
+        live_search_sources=list(live_info.get("sources") or []),
+        live_search_note=live_info.get("note"),
     )

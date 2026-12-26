@@ -50,6 +50,7 @@ export default function ArticleBriefModal({ article, onClose }) {
   }, [article, onClose]);
 
   const saved = article ? isBookmarked(article.id) : false;
+  const fromPublisherFeed = brief?.content_status === 'feed_content';
 
   return (
     <AnimatePresence>
@@ -91,7 +92,7 @@ export default function ArticleBriefModal({ article, onClose }) {
 
               {loading ? (
                 <div className="mt-6 flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400" role="status">
-                  <Spinner className="h-4 w-4 text-accent-500" /> Generating brief from the publisher's headline and summary…
+                  <Spinner className="h-4 w-4 text-accent-500" /> Generating brief from the headline, publisher summary and article text when available…
                 </div>
               ) : null}
 
@@ -110,9 +111,44 @@ export default function ArticleBriefModal({ article, onClose }) {
                       <span className="chip bg-white/70 font-mono text-[10px] normal-case tracking-normal text-slate-500 dark:bg-ink-800 dark:text-slate-400">
                         {brief.generated_by}
                       </span>
+                      {brief.has_extracted_content ? (
+                        <span className="chip bg-emerald-500/10 text-[10px] normal-case tracking-normal text-emerald-700 dark:text-emerald-300">
+                          {fromPublisherFeed ? 'Feed article text' : 'Extracted text'} · {brief.content_word_count} words
+                        </span>
+                      ) : brief.content_basis ? (
+                        <span className="chip bg-slate-500/10 text-[10px] normal-case tracking-normal text-slate-600 dark:text-slate-300">
+                          {brief.content_basis === 'publisher_summary' ? 'Publisher summary only' : 'Headline only'}
+                        </span>
+                      ) : null}
                     </div>
                     <p className="whitespace-pre-line text-sm leading-relaxed text-slate-700 dark:text-slate-200">{brief.summary}</p>
                   </div>
+
+                  {brief.content_excerpt ? (
+                    <div>
+                      <p className="section-title mb-2">
+                        {fromPublisherFeed ? 'Publisher feed text preview' : 'Publicly extracted text preview'}
+                      </p>
+                      <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 dark:border-ink-700 dark:bg-ink-850/60">
+                        <p className="whitespace-pre-line text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+                          {brief.content_excerpt}
+                        </p>
+                        <p className="mt-2.5 text-[11px] text-slate-500 dark:text-slate-400">
+                          {fromPublisherFeed ? (
+                            <>
+                              Attributed to {brief.publisher || article.source?.name}. Supplied by the publisher in its own RSS
+                              feed (content:encoded); the feed body may be truncated — read the full report at the source.
+                            </>
+                          ) : (
+                            <>
+                              Attributed to {brief.publisher || article.source?.name}. Extracted politely from the publisher&apos;s
+                              public article page (robots.txt respected) — read the full report at the source.
+                            </>
+                          )}
+                        </p>
+                      </div>
+                    </div>
+                  ) : null}
 
                   {brief.entities?.length ? (
                     <div>

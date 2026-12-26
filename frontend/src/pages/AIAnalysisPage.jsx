@@ -35,19 +35,19 @@ const MODE_COPY = {
     title: 'Local extractive synthesis',
     badge: 'No API key required',
     description:
-      'Summaries are assembled on the backend from the collected headlines and publisher summaries only. Every sentence is linked to the report it came from. No text is invented, and no data leaves your deployment.',
+      'Summaries are assembled on the backend from the collected headlines, publisher summaries and full article text when available (publicly extracted or publisher-provided in its RSS feed). Every sentence is linked to the report it came from. No text is invented, and no data leaves your deployment.',
   },
   local_llm: {
     title: 'Local Ollama model with extractive fallback',
     badge: 'Local LLM configured',
     description:
-      'A local Ollama model generates summaries on this machine. Prompts are restricted to the collected headlines and summaries, require uncertainty to be stated and conflicting reports to be flagged. Generated summaries are cached in memory, and any provider error falls back to the local extractive summary.',
+      'A local Ollama model generates summaries on this machine. Prompts are restricted to collected headlines, publisher summaries and full article text when available (publicly extracted or publisher-provided in its RSS feed), require uncertainty to be stated and conflicting reports to be flagged. Generated summaries are cached in memory, and any provider error falls back to the local extractive summary.',
   },
   remote_ai: {
     title: 'Cloud LLM with local fallback',
     badge: 'Cloud LLM configured',
     description:
-      'A cloud LLM provider is configured. Prompts are restricted to the collected headlines and summaries, require uncertainty to be stated and conflicting reports to be flagged, and any provider error falls back to the local extractive summary.',
+      'A cloud LLM provider is configured. Prompts are restricted to collected headlines, publisher summaries and full article text when available (publicly extracted or publisher-provided in its RSS feed), require uncertainty to be stated and conflicting reports to be flagged, and any provider error falls back to the local extractive summary.',
   },
   llm_unavailable: {
     title: 'Cloud LLM unavailable — extractive fallback active',
@@ -123,7 +123,11 @@ function EngineStatusCard({ health }) {
               </span>
               <p className="mt-0.5">
                 {database.status === 'ok'
-                  ? `${formatNumber(database.articles)} articles · ${formatNumber(database.events)} events · ${formatNumber(database.sources)} sources`
+                  ? `${formatNumber(database.articles)} articles · ${formatNumber(database.events)} events · ${formatNumber(database.sources)} sources${
+                      database.articles_with_content
+                        ? ` · ${formatNumber(database.articles_with_content)} with full article text`
+                        : ''
+                    }`
                   : database.error || 'Unavailable'}
               </p>
             </div>
@@ -134,9 +138,9 @@ function EngineStatusCard({ health }) {
           <p className="section-title mb-3">How NewsScope AI keeps synthesis honest</p>
           <ul className="space-y-2.5 text-sm text-slate-600 dark:text-slate-300">
             {[
-              'Every statement is traced to a collected headline or publisher summary, with a source link.',
+              'Every statement is traced to a collected headline, publisher summary or full article text (publicly extracted or publisher-provided in its RSS feed), with a source link.',
               'When publishers disagree, the conflict is surfaced rather than smoothed over.',
-              'Articles are never scraped or reproduced in full — only metadata, headlines and permitted summaries are stored.',
+              'Public article pages are fetched politely: robots.txt is respected, requests are rate-limited per publisher, and paywalls, logins and bot challenges are never bypassed. Publisher-supplied RSS bodies and capped extracted text are stored; only short attributed previews are shown in the app.',
               'AI output is labelled with its generator so you always know whether a remote LLM or the local fallback wrote it.',
             ].map((line) => (
               <li key={line} className="flex items-start gap-2">
@@ -347,7 +351,7 @@ function ArticleBriefs({ initialArticleId }) {
             <FileText className="h-4 w-4 text-accent-600 dark:text-accent-400" /> Article briefs
           </h2>
           <p className="mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-            A plain-language brief built only from an article&apos;s headline and publisher summary, with the detected entities.
+            A plain-language brief built from an article&apos;s headline, publisher summary and full article text when available (publicly extracted or publisher-provided in its RSS feed), with the detected entities.
           </p>
         </div>
         <form onSubmit={openLookup} className="flex w-full items-center gap-2 sm:w-auto">
@@ -399,6 +403,101 @@ function ArticleBriefs({ initialArticleId }) {
             icon={FileText}
             title="No articles to brief yet"
             description="Once a collection sweep has stored articles, the latest headlines will appear here for one-click briefs."
+          />
+        )}
+      </div>
+
+      <ArticleBriefModal article={briefArticle} onClose={() => setBriefArticle(null)} />
+    </section>
+  );
+}
+
+function LatestAICoverage() {
+  const [briefArticle, setBriefArticle] = useState(null);
+  const aiArticles = useApi(
+    () => api.listArticles({ page: 1, page_size: 8, category: 'Artificial Intelligence', sort: 'latest' }),
+    [],
+  );
+  const items = aiArticles.data?.items || [];
+
+  return (
+    <section className="card mt-5 p-5 sm:p-6">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="flex items-center gap-2 text-base font-semibold text-slate-900 dark:text-white">
+            <Bot className="h-4 w-4 text-cyan-600 dark:text-cyan-400" /> Latest AI news &amp; research coverage
+          </h2>
+          <p className="mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+            Dedicated feeds from OpenAI, Google AI, Hugging Face, TechCrunch AI, The Verge AI, Ars Technica, MIT Technology Review, The Guardian AI and global newsrooms.
+          </p>
+        </div>
+        <Link to="/explore?q=Artificial+intelligence" className="btn-secondary shrink-0 text-xs">
+          Explore all AI news <ArrowRight className="h-3.5 w-3.5" />
+        </Link>
+      </div>
+
+      <div className="mt-4">
+        {aiArticles.error ? (
+          <ErrorState error={aiArticles.error} onRetry={aiArticles.refetch} title="Could not load AI coverage" />
+        ) : aiArticles.loading && !aiArticles.data ? (
+          <LoadingBlock lines={5} />
+        ) : items.length ? (
+          <div className="grid gap-3 md:grid-cols-2">
+            {items.map((article) => (
+              <div
+                key={article.id}
+                className="flex flex-col gap-2 rounded-xl border border-slate-200 bg-slate-50/50 p-4 transition-colors hover:border-cyan-400/60 dark:border-ink-700 dark:bg-ink-850/40"
+              >
+                <div className="flex items-center gap-2">
+                  <PublisherAvatar name={article.source?.name} size="sm" />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-xs font-semibold text-slate-800 dark:text-slate-100">{article.source?.name}</p>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">{formatRelativeTime(article.published_at)}</p>
+                  </div>
+                  {article.has_extracted_content ? (
+                    <span className="chip bg-emerald-500/10 text-[10px] text-emerald-700 dark:text-emerald-300">
+                      {article.content_word_count} words
+                    </span>
+                  ) : null}
+                </div>
+                <a
+                  href={article.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-sm font-semibold leading-snug text-slate-900 hover:text-accent-600 dark:text-white dark:hover:text-accent-400"
+                >
+                  {article.title}
+                </a>
+                {article.summary || article.content_excerpt ? (
+                  <p className="line-clamp-3 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                    {article.content_excerpt || article.summary}
+                  </p>
+                ) : null}
+                <div className="mt-auto flex items-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setBriefArticle(article)}
+                    className="btn-ghost px-2 py-1 text-xs"
+                  >
+                    <Sparkles className="h-3.5 w-3.5" /> Read AI brief
+                  </button>
+                  <a
+                    href={article.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="ml-auto inline-flex items-center gap-1 text-xs font-medium text-accent-600 hover:underline dark:text-accent-400"
+                  >
+                    Source <ExternalLink className="h-3 w-3" />
+                  </a>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <EmptyState
+            icon={Bot}
+            title="No AI coverage collected yet"
+            description="Run a collection sweep to pull the latest AI news from OpenAI, Google AI, TechCrunch, The Verge, Ars Technica, MIT Tech Review and more."
           />
         )}
       </div>
@@ -468,6 +567,8 @@ export default function AIAnalysisPage() {
         <EventSynthesis eventId={activeEventId} onChange={setEventId} />
         <ArticleBriefs initialArticleId={articleParam} />
       </div>
+
+      <LatestAICoverage />
 
       <section className="mt-5 grid gap-4 sm:grid-cols-3">
         {[

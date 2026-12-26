@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Bookmark, BookmarkCheck, Copy, ExternalLink, Sparkles } from 'lucide-react';
+import { Bookmark, BookmarkCheck, Copy, ExternalLink, FileText, Sparkles } from 'lucide-react';
 import { CategoryBadge } from './Badges.jsx';
 import PublisherAvatar from './PublisherAvatar.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -39,6 +39,7 @@ export default function ArticleCard({
   const publisher = article.source?.name || 'Unknown publisher';
   const published = article.published_at;
   const hasScores = showScores && article.relevance_score !== undefined;
+  const fromPublisherFeed = article.content_status === 'feed_content';
 
   const handleBookmark = async () => {
     setBusy(true);
@@ -90,6 +91,20 @@ export default function ArticleCard({
             {article.summary}
           </p>
         ) : null}
+        {article.has_extracted_content && article.content_excerpt ? (
+          <div className="mt-3 rounded-lg border border-slate-200 bg-slate-50/80 p-3 dark:border-ink-700 dark:bg-ink-850/60">
+            <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+              <FileText className="h-3 w-3 shrink-0" aria-hidden="true" />
+              <span>{fromPublisherFeed ? "From publisher's RSS feed" : 'From the article page'}</span>
+              <span className="font-normal normal-case tracking-normal">
+                · {article.content_word_count} words {fromPublisherFeed ? 'in feed body' : 'extracted'}
+              </span>
+            </p>
+            <p className={`mt-1 leading-relaxed text-slate-600 dark:text-slate-300 ${compact ? 'line-clamp-2 text-xs' : 'line-clamp-3 text-[13px]'}`}>
+              {article.content_excerpt}
+            </p>
+          </div>
+        ) : null}
       </div>
 
       {article.is_duplicate ? (
@@ -127,7 +142,13 @@ export default function ArticleCard({
           type="button"
           onClick={() => onOpenBrief?.(article)}
           className="btn-ghost px-2.5 py-1.5 text-xs"
-          title="Generate an AI brief from this article's headline and summary"
+          title={
+            article.has_extracted_content
+              ? fromPublisherFeed
+                ? "Generate an AI brief from the headline and publisher-provided RSS article text"
+                : 'Generate an AI brief from the headline and publicly extracted article text'
+              : "Generate an AI brief from this article's headline and publisher summary"
+          }
         >
           <Sparkles className="h-3.5 w-3.5" />
           AI brief

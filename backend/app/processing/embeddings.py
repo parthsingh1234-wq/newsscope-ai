@@ -18,9 +18,27 @@ from functools import lru_cache
 import numpy as np
 
 from app.core.config import get_settings
-from app.processing.text import STOPWORDS
+from app.processing.text import STOPWORDS, clean_summary, strip_html
 
 logger = logging.getLogger(__name__)
+
+
+def article_embedding_text(article: object, max_content_chars: int = 1600) -> str:
+    """Representation used for semantic search and clustering.
+
+    Combines the headline and publisher summary with publicly extracted article
+    text when it adds meaningful content. The body is capped so one long page
+    cannot drown out the headline while still making body-only topics searchable.
+    """
+    title = strip_html(getattr(article, "title", "") or "")
+    summary = clean_summary(getattr(article, "summary", "") or "", max_chars=500)
+    content = clean_summary(getattr(article, "content", "") or "", max_chars=max_content_chars)
+    parts = [title] if title else []
+    if summary:
+        parts.append(summary)
+    if content and len(content) > max(len(summary) + 60, 240):
+        parts.append(content)
+    return ". ".join(parts) or "empty"
 
 # Small domain lexicon to give the hashing fallback some cross-vocabulary signal.
 _SYNONYM_GROUPS = [

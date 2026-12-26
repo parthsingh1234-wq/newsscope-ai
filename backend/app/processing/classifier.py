@@ -1,11 +1,24 @@
 """Lightweight NLP-based article classification and tagging."""
 from __future__ import annotations
 
+import re
 from collections import Counter
 
 from app.processing.text import strip_html, tokenize
 
 CATEGORY_KEYWORDS: dict[str, list[str]] = {
+    "Artificial Intelligence": [
+        "artificial intelligence", "ai", "ai model", "ai models", "ai agent", "ai agents",
+        "ai chip", "ai chips", "ai safety", "ai regulation", "ai startup", "ai tool",
+        "generative ai", "genai", "machine learning", "deep learning", "neural network",
+        "llm", "llms", "large language model", "foundation model", "chatgpt", "openai",
+        "gpt", "gpt-4", "gpt-5", "claude", "anthropic", "gemini", "deepmind", "grok",
+        "mistral", "llama", "huggingface", "hugging face", "copilot", "perplexity",
+        "midjourney", "sora", "deepfake", "deepfakes", "agi", "open-weight", "open weight",
+        "rag", "fine-tuning", "fine tuning", "inference", "ai video", "ai image",
+        "chatbot", "chatbots", "superintelligence", "prompt injection", "humanoid",
+        "data center", "data centre", "datacenter", "gpu", "gpus", "nvidia",
+    ],
     "Conflict & Security": [
         "war", "wars", "military", "army", "missile", "missiles", "strike", "strikes",
         "airstrike", "airstrikes", "attack", "attacks", "troops", "border", "ceasefire",
@@ -13,6 +26,8 @@ CATEGORY_KEYWORDS: dict[str, list[str]] = {
         "drone", "drones", "nuclear", "nato", "hostage", "hostages", "invasion",
         "offensive", "shelling", "bombing", "explosion", "insurgent", "insurgents",
         "security forces", "gunmen", "shooting", "militia", "rebel", "rebels",
+        "navy", "air force", "soldier", "soldiers", "weapons", "ammunition", "stabbed",
+        "murder", "police", "arrest", "arrested", "crime", "kidnap", "blast",
     ],
     "Politics": [
         "election", "elections", "president", "presidential", "prime minister", "parliament",
@@ -21,6 +36,8 @@ CATEGORY_KEYWORDS: dict[str, list[str]] = {
         "white house", "kremlin", "sanctions", "diplomat", "diplomacy", "diplomatic",
         "summit", "coalition", "opposition", "legislation", "bill", "governor", "cabinet",
         "mla", "mp", "assembly", "referendum", "impeachment", "protest", "protests",
+        "lawmaker", "lawmakers", "party", "court", "judge", "verdict", "democrat", "republican",
+        "trump", "biden", "modi", "starmer", "macron", "putin", "xi jinping", "hasina",
     ],
     "Business & Economy": [
         "economy", "economic", "market", "markets", "stock", "stocks", "shares", "sensex",
@@ -29,50 +46,65 @@ CATEGORY_KEYWORDS: dict[str, list[str]] = {
         "tax", "taxes", "investment", "investors", "exports", "imports", "earnings",
         "merger", "acquisition", "unemployment", "interest rate", "repo rate", "oil prices",
         "crude", "gold price", "manufacturing", "services sector", "fiscal", "monetary",
+        "funding", "valuation", "ceo", "layoffs", "quarterly", "billion", "million", "recession",
     ],
     "Technology": [
-        "technology", "tech", "artificial intelligence", "ai", "software", "chip", "chips",
-        "semiconductor", "semiconductors", "app", "apps", "cyber", "cybersecurity",
-        "internet", "google", "microsoft", "apple", "openai", "meta", "robot", "robots",
-        "data breach", "smartphone", "smartphones", "quantum computing", "chatgpt",
-        "algorithm", "algorithms", "digital", "electronics", "gadget", "gadgets", "cloud",
+        "technology", "tech", "software", "chip", "chips", "semiconductor", "semiconductors",
+        "app", "apps", "cyber", "cybersecurity", "internet", "google", "microsoft", "apple",
+        "meta", "robot", "robots", "robotics", "data breach", "smartphone", "smartphones",
+        "quantum computing", "algorithm", "algorithms", "digital", "electronics", "gadget",
+        "gadgets", "cloud", "iphone", "android", "windows", "linux", "laptop", "browser",
+        "hardware", "processor", "5g", "telecom", "hack", "hacker", "hackers", "ransomware",
+        "privacy", "social media", "tiktok", "instagram", "youtube", "tesla", "ev", "electric vehicle",
     ],
     "Science & Space": [
         "science", "scientists", "space", "nasa", "isro", "satellite", "rocket", "launch",
         "mission", "moon", "lunar", "mars", "research", "study", "studies", "discovery",
         "quantum", "physics", "biology", "asteroid", "telescope", "spacecraft", "orbit",
-        "scientist", "experiment", "genome", "dna", "fossil", "astronomy",
+        "scientist", "experiment", "genome", "dna", "fossil", "astronomy", "planet", "galaxy",
+        "spacex", "esa", "black hole", "archaeology", "chemistry",
     ],
     "Health": [
         "health", "hospital", "hospitals", "disease", "diseases", "virus", "covid",
         "vaccine", "vaccines", "cancer", "doctor", "doctors", "medical", "medicine",
         "outbreak", "who", "mental health", "drug", "drugs", "fda", "surgery", "patients",
-        "infection", "diabetes", "healthcare", "nurse", "nurses", "who warns",
+        "infection", "diabetes", "healthcare", "nurse", "nurses", "who warns", "heart",
+        "flu", "epidemic", "pandemic", "treatment", "therapy", "clinical trial",
     ],
     "Climate & Environment": [
         "climate", "environment", "environmental", "emission", "emissions", "carbon",
         "global warming", "pollution", "flood", "floods", "cyclone", "heatwave", "drought",
         "wildlife", "biodiversity", "renewable", "solar", "wind energy", "deforestation",
         "earthquake", "disaster", "weather", "monsoon", "rainfall", "air quality",
-        "conservation", "species", "glacier", "wildfire", "wildfires",
+        "conservation", "species", "glacier", "wildfire", "wildfires", "snow", "storm",
+        "hurricane", "typhoon", "heat wave", "cold wave", "smog", "aqi",
     ],
     "Sports": [
         "cricket", "football", "soccer", "match", "matches", "tournament", "world cup",
-        "olympics", "tennis", "ipl", "wicket", "wickets", "goal", "goals", "fifa",
-        "champion", "champions", "medal", "medals", "athlete", "athletes", "coach",
-        "league", "formula one", "f1", "test series", "odi", "t20", "batting", "bowling",
-        "bcci", "icc", "premier league", "la liga", "kabaddi", "badminton", "hockey",
+        "olympics", "tennis", "ipl", "psl", "bbl", "ecb", "bcci", "icc", "wicket", "wickets",
+        "goal", "goals", "fifa", "champion", "champions", "medal", "medals", "athlete",
+        "athletes", "coach", "league", "formula one", "f1", "test series", "test match",
+        "odi", "t20", "batting", "bowling", "batter", "bowler", "batsman", "innings",
+        "century", "sixes", "runs", "overs", "stumps", "list a", "ranji", "ashes",
+        "premier league", "la liga", "champions league", "kabaddi", "badminton", "hockey",
+        "nba", "nfl", "nhl", "mlb", "celtics", "blazers", "spurs", "hawks", "lakers",
+        "warriors", "playoffs", "striker", "midfielder", "transfer", "wimbledon",
+        "grand slam", "us open", "french open", "australian open", "golf", "boxing", "ufc", "fide", "chess", "marathon",
     ],
     "Entertainment": [
         "film", "films", "movie", "movies", "actor", "actors", "actress", "bollywood",
         "hollywood", "music", "song", "songs", "album", "celebrity", "box office",
-        "series", "netflix", "oscar", "oscars", "award", "awards", "director", "trailer",
-        "concert", "grammy", "emmy", "web series", "theatre", "cinema", "singer",
+        "series", "tv show", "netflix", "disney", "hbo", "amazon prime", "streaming",
+        "oscar", "oscars", "award", "awards", "director", "trailer", "concert", "grammy",
+        "emmy", "web series", "theatre", "cinema", "singer", "casting", "review",
+        "season", "episode", "harry potter", "comic", "festival", "celebrities",
     ],
     "World": [
         "world", "international", "global", "foreign", "united nations", "g7", "g20",
         "brics", "europe", "asia", "africa", "middle east", "diplomatic ties",
         "bilateral", "foreign minister", "embassy", "visa", "migration", "refugees",
+        "christmas", "holiday", "travel", "airline", "airport", "flight", "passenger",
+        "tourists", "overseas", "nationwide",
     ],
 }
 
@@ -92,13 +124,13 @@ def classify_article(title: str, summary: str | None = None) -> tuple[str, list[
     matched_tags: list[str] = []
     for category, keywords in CATEGORY_KEYWORDS.items():
         for keyword in keywords:
-            if " " in keyword:
+            if " " in keyword or "-" in keyword:
                 in_title = keyword in title_text
                 in_body = keyword in body_text
             else:
-                pattern = r"\b" + keyword.replace("+", r"\+") + r"\b"
-                in_title = bool(__import__("re").search(pattern, title_text))
-                in_body = bool(__import__("re").search(pattern, body_text))
+                pattern = r"\b" + re.escape(keyword) + r"\b"
+                in_title = bool(re.search(pattern, title_text))
+                in_body = bool(re.search(pattern, body_text))
             if in_title:
                 scores[category] += 2
                 matched_tags.append(keyword)

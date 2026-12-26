@@ -133,6 +133,7 @@ export const api = {
       data: payload,
       headers: { 'X-Admin-Key': adminKey },
       retry: false,
+      timeout: 300000,
     }),
   adminReprocess: (adminKey, payload = {}) =>
     request('/admin/reprocess', {
@@ -140,5 +141,6 @@ export const api = {
       data: payload,
       headers: { 'X-Admin-Key': adminKey },
       retry: false,
+      timeout: 300000,
     }),
 };

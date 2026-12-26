@@ -44,8 +44,29 @@ class Settings(BaseSettings):
     collection_user_agent: str = (
         "NewsScopeAI/1.0 (news research aggregator; respects robots.txt and rate limits)"
     )
-    max_articles_per_feed: int = 40
-    collection_max_workers: int = 4
+    max_articles_per_feed: int = 50
+    collection_max_workers: int = 6
+
+    # Public article-page content enrichment. Fetches only pages linked from
+    # collected feeds, respects robots.txt, rate-limits per publisher, never
+    # bypasses paywalls/logins, and degrades gracefully to the RSS summary.
+    content_enrichment_enabled: bool = True
+    content_max_articles_per_run: int = 160
+    content_max_age_hours: int = 168
+    content_retry_failed_hours: int = 12
+    content_timeout_seconds: float = 20.0
+    content_request_delay_seconds: float = 0.8
+    content_max_workers: int = 8
+    content_max_chars: int = 16000
+    content_min_chars: int = 250
+    content_max_response_bytes: int = 8_000_000
+
+    # Live global web news search (public RSS search feeds: Bing News + Google News).
+    live_search_enabled: bool = True
+    live_search_timeout_seconds: float = 10.0
+    live_search_max_results: int = 25
+    live_search_enrich_limit: int = 6
+    live_search_cache_ttl_seconds: int = 600
 
     # Embeddings / NLP
     embedding_mode: str = "lightweight"  # lightweight | sentence_transformers

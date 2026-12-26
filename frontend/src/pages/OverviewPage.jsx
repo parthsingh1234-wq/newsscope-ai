@@ -149,7 +149,7 @@ export default function OverviewPage() {
               See the complete picture.
             </h1>
             <p className="mt-3 max-w-xl text-sm leading-relaxed text-slate-300 sm:text-base">
-              Global and Indian headlines in one place — clustered into events, compared across publishers, and searchable in plain language.
+              Global and Indian headlines in one place - enriched with full article text when available (publicly extracted or publisher-provided in its RSS feed), clustered into events, compared across publishers, and searchable in plain language.
               Every headline links to the original publisher.
             </p>
             <div className="mt-6">
@@ -198,7 +198,13 @@ export default function OverviewPage() {
             icon={Newspaper}
             label="Articles tracked"
             value={analytics.loading && !a ? '—' : formatNumber(a?.total_articles)}
-            hint={a ? `${formatNumber(a.articles_last_24h)} published in the last 24h` : 'Loading…'}
+            hint={
+              a
+                ? `${formatNumber(a.articles_last_24h)} published in the last 24h${
+                    a.articles_with_content ? ` · ${formatNumber(a.articles_with_content)} with full article text` : ''
+                  }`
+                : 'Loading…'
+            }
             accent="blue"
             delay={0}
           />

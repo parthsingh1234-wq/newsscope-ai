@@ -17,9 +17,12 @@ router = APIRouter(prefix="/sources", tags=["sources"])
 def list_sources(
     region: str | None = Query(None, pattern="^(global|india)$"),
     enabled: bool | None = Query(None),
+    include_discovered: bool = Query(False),
     db: Session = Depends(get_db),
 ) -> list[Source]:
     stmt = select(Source).order_by(Source.region.desc(), Source.name.asc())
+    if not include_discovered:
+        stmt = stmt.where(Source.integration_type != "live_search")
     if region:
         stmt = stmt.where(Source.region == region)
     if enabled is not None:

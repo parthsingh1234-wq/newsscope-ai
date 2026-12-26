@@ -127,6 +127,57 @@ describe('ArticleCard', () => {
     expect(screen.getByText('Semantic')).toBeInTheDocument();
   });
 
+  it('shows a capped preview and word count when public article text was extracted', () => {
+    renderWithProviders(
+      <ArticleCard
+        article={{
+          ...article,
+          has_extracted_content: true,
+          content_status: 'extracted',
+          content_word_count: 640,
+          content_excerpt: 'The finance ministry said the new data protection rules would take effect next April.',
+        }}
+      />,
+    );
+    expect(screen.getByText('From the article page')).toBeInTheDocument();
+    expect(screen.getByText(/640 words extracted/)).toBeInTheDocument();
+    expect(screen.getByText(/finance ministry said the new data protection rules/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /ai brief/i })).toHaveAttribute(
+      'title',
+      'Generate an AI brief from the headline and publicly extracted article text',
+    );
+  });
+
+  it('labels publisher-supplied RSS bodies as feed content rather than page extraction', () => {
+    renderWithProviders(
+      <ArticleCard
+        article={{
+          ...article,
+          has_extracted_content: true,
+          content_status: 'feed_content',
+          content_word_count: 640,
+          content_excerpt: 'The finance ministry said the new data protection rules would take effect next April.',
+        }}
+      />,
+    );
+    expect(screen.getByText("From publisher's RSS feed")).toBeInTheDocument();
+    expect(screen.getByText(/640 words in feed body/)).toBeInTheDocument();
+    expect(screen.queryByText('From the article page')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /ai brief/i })).toHaveAttribute(
+      'title',
+      'Generate an AI brief from the headline and publisher-provided RSS article text',
+    );
+  });
+
+  it('does not show the extracted preview when no public text is available', () => {
+    renderWithProviders(<ArticleCard article={article} />);
+    expect(screen.queryByText('From the article page')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /ai brief/i })).toHaveAttribute(
+      'title',
+      "Generate an AI brief from this article's headline and publisher summary",
+    );
+  });
+
   it('opens the AI brief for the article and flags near-duplicates', () => {
     const onOpenBrief = vi.fn();
     renderWithProviders(<ArticleCard article={{ ...article, is_duplicate: true }} onOpenBrief={onOpenBrief} />);

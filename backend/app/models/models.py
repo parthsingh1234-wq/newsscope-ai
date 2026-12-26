@@ -81,6 +81,17 @@ class Article(Base):
     language: Mapped[str] = mapped_column(String(16), nullable=False, default="en")
     tags: Mapped[list[str] | None] = mapped_column(JSON, nullable=True)
     thumbnail_url: Mapped[str | None] = mapped_column(String(2048), nullable=True)
+    # Article text for embeddings and AI grounding, either supplied by the
+    # publisher in its RSS feed (content_status="feed_content") or extracted
+    # politely from the publisher's own public page (content_status="extracted").
+    # Both are capped, never taken past a paywall/login, and the API exposes
+    # only a short attributed preview, not the stored body.
+    content: Mapped[str | None] = mapped_column(Text, nullable=True)
+    content_status: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    content_fetched_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    content_error: Mapped[str | None] = mapped_column(String(500), nullable=True)
     published_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     collected_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, nullable=False
@@ -99,6 +110,23 @@ class Article(Base):
     @property
     def is_duplicate(self) -> bool:
         return self.duplicate_of_id is not None
+
+    @property
+    def has_extracted_content(self) -> bool:
+        return bool(self.content and len(self.content.strip()) >= 200)
+
+    @property
+    def content_word_count(self) -> int:
+        return len(self.content.split()) if self.content else 0
+
+    @property
+    def content_excerpt(self) -> str | None:
+        """Short attributed preview of stored article text for cards and modals."""
+        if not self.content:
+            return None
+        from app.processing.text import clean_summary
+
+        return clean_summary(self.content, max_chars=900) or None
 
     source: Mapped["Source"] = relationship(back_populates="articles")
     duplicate_of: Mapped["Article | None"] = relationship(remote_side=[id])

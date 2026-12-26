@@ -2,10 +2,10 @@ import { useEffect, useState } from 'react';
 import { ArrowRight, Search } from 'lucide-react';
 
 export const EXAMPLE_QUERIES = [
-  'India China border relations',
-  'US presidential election',
+  'Harry Brook',
   'Artificial intelligence developments',
-  'Russia Ukraine war',
+  'OpenAI',
+  'India China border relations',
   'Indian economy',
   'Climate change',
   'Cricket World Cup',

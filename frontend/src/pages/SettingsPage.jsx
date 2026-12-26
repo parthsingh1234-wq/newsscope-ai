@@ -8,6 +8,7 @@ import {
   ExternalLink,
   Eye,
   EyeOff,
+  FileText,
   Globe2,
   KeyRound,
   Landmark,
@@ -77,7 +78,7 @@ function AdminTools({ onAfterRun }) {
   const { push } = useToast();
   const [adminKey, setAdminKey] = useState('');
   const [showKey, setShowKey] = useState(false);
-  const [busy, setBusy] = useState(null); // 'collect' | 'reprocess' | null
+  const [busy, setBusy] = useState(null); // 'collect' | 'reprocess' | 'enrich' | null
   const [result, setResult] = useState(null);
   const [runError, setRunError] = useState(null);
 
@@ -93,9 +94,23 @@ function AdminTools({ onAfterRun }) {
       const data =
         kind === 'collect'
           ? await api.adminCollect(adminKey.trim())
-          : await api.adminReprocess(adminKey.trim(), { recompute_embeddings: true, detect_duplicates: true, rebuild_events: true });
+          : kind === 'enrich'
+            ? await api.adminReprocess(adminKey.trim(), {
+                recompute_embeddings: true,
+                detect_duplicates: true,
+                rebuild_events: true,
+                enrich_content: true,
+              })
+            : await api.adminReprocess(adminKey.trim(), { recompute_embeddings: true, detect_duplicates: true, rebuild_events: true });
       setResult({ kind, data });
-      push(kind === 'collect' ? 'Collection sweep finished.' : 'Reprocessing finished.', 'success');
+      push(
+        kind === 'collect'
+          ? 'Collection sweep finished.'
+          : kind === 'enrich'
+            ? 'Article text backfill finished.'
+            : 'Reprocessing finished.',
+        'success',
+      );
       onAfterRun?.();
     } catch (error) {
       const message =
@@ -160,12 +175,17 @@ function AdminTools({ onAfterRun }) {
             {busy === 'reprocess' ? <Spinner className="h-4 w-4" /> : <RefreshCw className={`h-4 w-4 ${busy === 'reprocess' ? 'animate-spin' : ''}`} />}
             {busy === 'reprocess' ? 'Reprocessing…' : 'Reprocess & rebuild'}
           </button>
+          <button type="button" onClick={() => run('enrich')} className="btn-secondary" disabled={Boolean(busy)}>
+            {busy === 'enrich' ? <Spinner className="h-4 w-4" /> : <FileText className="h-4 w-4" />}
+            {busy === 'enrich' ? 'Fetching text…' : 'Backfill article text'}
+          </button>
         </div>
       </div>
-      {busy === 'collect' ? (
+      {busy === 'collect' || busy === 'enrich' ? (
         <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
-          Fetching every live publisher feed, then embedding, de-duplicating and re-clustering. On a free-tier backend this can take
-          20–60 seconds.
+          {busy === 'collect'
+            ? 'Fetching every live publisher feed and enriching new articles from public pages where allowed, then embedding, de-duplicating and re-clustering. This can take a minute or more.'
+            : 'Politely fetching public article pages (robots.txt respected, rate-limited, paywalls never bypassed) to enrich up to 160 stored reports per run, then re-embedding and re-clustering. Blocked publishers keep their feed summaries; slow publishers can make this take a few minutes.'}
         </p>
       ) : null}
 
@@ -208,6 +228,9 @@ function AdminTools({ onAfterRun }) {
                   Post-processing: {formatNumber(result.data.processing.articles_embedded)} embedded ·{' '}
                   {formatNumber(result.data.processing.near_duplicates_flagged)} near-duplicates flagged ·{' '}
                   {result.data.processing.clustering?.events_created ?? 0} events built
+                  {result.data.processing.content_enrichment?.attempted !== undefined
+                    ? ` · ${result.data.processing.content_enrichment.extracted} of ${result.data.processing.content_enrichment.attempted} pages extracted`
+                    : ''}
                   {result.data.processing.processing_error ? ` · warning: ${result.data.processing.processing_error}` : ''}
                 </p>
               ) : null}
@@ -247,13 +270,26 @@ function AdminTools({ onAfterRun }) {
             <>
               <div className="mb-3 flex flex-wrap items-center gap-2">
                 <span className="chip bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
-                  <CheckCircle2 className="h-3.5 w-3.5" /> Reprocessing complete
+                  <CheckCircle2 className="h-3.5 w-3.5" />{' '}
+                  {result.kind === 'enrich' ? 'Article text backfill complete' : 'Reprocessing complete'}
                 </span>
                 <span className="text-xs text-slate-500 dark:text-slate-400">
                   embeddings: {result.data.embedding_backend?.active_backend || '—'}
                 </span>
               </div>
-              <p className="text-sm text-slate-700 dark:text-slate-200">
+              {result.kind === 'enrich' && result.data.content_enrichment ? (
+                <p className="text-sm text-slate-700 dark:text-slate-200">
+                  {result.data.content_enrichment.extracted} of {result.data.content_enrichment.attempted} pages extracted ·{' '}
+                  {result.data.content_enrichment.failed} blocked or unavailable
+                  {Object.keys(result.data.content_enrichment.status_counts || {}).length
+                    ? ` (${Object.entries(result.data.content_enrichment.status_counts)
+                        .map(([status, count]) => `${status}: ${count}`)
+                        .join(', ')})`
+                    : ''}
+                  .
+                </p>
+              ) : null}
+              <p className="mt-1 text-sm text-slate-700 dark:text-slate-200">
                 {formatNumber(result.data.articles_embedded)} articles re-embedded ·{' '}
                 {formatNumber(result.data.near_duplicates_flagged)} near-duplicates flagged ·{' '}
                 {result.data.clustering?.events_created ?? 0} events created from {result.data.clustering?.candidate_articles ?? 0}{' '}
@@ -404,7 +440,11 @@ export default function SettingsPage() {
               value={deps.database?.status === 'ok' ? 'Connected' : 'Error'}
               detail={
                 deps.database?.status === 'ok'
-                  ? `${formatNumber(deps.database.articles)} articles · ${formatNumber(deps.database.events)} events · ${formatNumber(deps.database.sources)} sources`
+                  ? `${formatNumber(deps.database.articles)} articles · ${formatNumber(deps.database.events)} events · ${formatNumber(deps.database.sources)} sources${
+                      deps.database.articles_with_content
+                        ? ` · ${formatNumber(deps.database.articles_with_content)} with full article text`
+                        : ''
+                    }`
                   : deps.database?.error
               }
             />
@@ -441,7 +481,7 @@ export default function SettingsPage() {
                         ? `Last attempt failed and fell back: ${deps.ai_provider.last_error}`
                         : 'No provider errors recorded.'
                     }`
-                  : 'No AI API key is configured, which is fully supported. Event summaries and article briefs are assembled locally from collected headlines and summaries with citations. Set AI_PROVIDER and the matching key on the backend to enable a hosted LLM.'
+                  : 'No AI API key is configured, which is fully supported. Event summaries and article briefs are assembled locally from collected headlines, publisher summaries and full article text when available (publicly extracted or publisher-provided in its RSS feed), with citations. Set AI_PROVIDER and the matching key on the backend to enable a hosted LLM.'
               }
             />
           </ul>
@@ -594,8 +634,10 @@ export default function SettingsPage() {
         <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
         <p>
           <strong className="font-semibold text-slate-700 dark:text-slate-200">Data & privacy.</strong> NewsScope AI stores article metadata,
-          headlines, permitted publisher summaries, embeddings and links to the original articles. It does not store full article text or
-          bypass paywalls, logins or publisher terms. Bookmarks are visible only to the signed-in account that created them.
+          headlines, publisher summaries, publisher-supplied RSS article bodies and capped text extracted politely from public article pages
+          (robots.txt respected, one request at a time per publisher), embeddings and links to the original articles. It never bypasses paywalls,
+          logins or bot challenges, and exposes only short attributed previews of stored article text. Bookmarks are visible only to the signed-in
+          account that created them.
         </p>
       </div>
     </div>

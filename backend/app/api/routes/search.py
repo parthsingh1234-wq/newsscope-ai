@@ -29,6 +29,9 @@ def search(
     date_from: datetime | None = None,
     date_to: datetime | None = None,
     include_duplicates: bool = True,
+    with_content: bool = False,
+    live: bool = True,
+    force_live: bool = False,
     db: Session = Depends(get_db),
     user: User | None = Depends(get_optional_user),
 ) -> SearchResponse:
@@ -46,5 +49,8 @@ def search(
         date_from=date_from,
         date_to=date_to,
         include_duplicates=include_duplicates,
+        with_content=with_content,
+        live=live,
+        force_live=force_live,
         user_id=user.id if user else None,
     )

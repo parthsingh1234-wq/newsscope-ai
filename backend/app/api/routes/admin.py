@@ -32,4 +32,5 @@ def admin_reprocess(
         recompute_embeddings=payload.recompute_embeddings,
         detect_duplicates=payload.detect_duplicates,
         rebuild_events=payload.rebuild_events,
+        enrich_content=payload.enrich_content,
     )

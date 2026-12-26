@@ -13,13 +13,14 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
 from app.collectors.authorized_api import AuthorizedAPICollector, AuthorizedSourceUnavailableError
+from app.collectors.content import enrich_articles
 from app.collectors.registry import SOURCE_BY_SLUG, SourceConfig
 from app.collectors.rss import FeedFetchResult, fetch_feed
 from app.core.config import get_settings
 from app.models.models import Article, Source
 from app.processing.clustering import rebuild_event_clusters
 from app.processing.dedup import find_existing_duplicate, mark_near_duplicates
-from app.processing.embeddings import get_embedding_service
+from app.processing.embeddings import article_embedding_text, get_embedding_service
 from app.processing.text import canonicalize_url, clean_summary
 
 logger = logging.getLogger(__name__)
@@ -33,14 +34,46 @@ def _fetch_for_source(cfg: SourceConfig, settings: Any) -> FeedFetchResult:
             return FeedFetchResult(source_slug=cfg.slug, ok=False, error=str(exc))
         except Exception as exc:  # pragma: no cover - defensive
             return FeedFetchResult(source_slug=cfg.slug, ok=False, error=f"{type(exc).__name__}: {exc}")
-    return fetch_feed(
-        url=cfg.feed_url,
-        source_name=cfg.name,
+    feed_urls = [cfg.feed_url, *cfg.extra_feed_urls]
+    combined_entries: list[dict[str, Any]] = []
+    seen_canonical: set[str] = set()
+    first_error: str | None = None
+    last_status: int | None = None
+    any_ok = False
+    for feed_url in feed_urls:
+        result = fetch_feed(
+            url=feed_url,
+            source_name=cfg.name,
+            source_slug=cfg.slug,
+            timeout=settings.collection_timeout_seconds,
+            retries=settings.collection_retries,
+            user_agent=settings.collection_user_agent,
+            max_entries=settings.max_articles_per_feed,
+        )
+        last_status = result.http_status or last_status
+        if result.ok:
+            any_ok = True
+            for entry in result.entries:
+                canon = entry.get("canonical_url") or canonicalize_url(entry.get("url") or "")
+                if canon and canon in seen_canonical:
+                    continue
+                if canon:
+                    seen_canonical.add(canon)
+                combined_entries.append(entry)
+        else:
+            first_error = first_error or result.error
+    if any_ok:
+        return FeedFetchResult(
+            source_slug=cfg.slug,
+            ok=True,
+            entries=combined_entries,
+            http_status=200,
+        )
+    return FeedFetchResult(
         source_slug=cfg.slug,
-        timeout=settings.collection_timeout_seconds,
-        retries=settings.collection_retries,
-        user_agent=settings.collection_user_agent,
-        max_entries=settings.max_articles_per_feed,
+        ok=False,
+        error=first_error or "Feed collection failed",
+        http_status=last_status,
     )
 
 
@@ -57,7 +90,18 @@ def store_feed_entries(
         if not title or not canonical_url:
             skipped += 1
             continue
-        summary = clean_summary(raw.get("summary"), max_chars=480)
+        summary = clean_summary(raw.get("summary"), max_chars=700)
+        feed_content = raw.get("feed_content")
+        if feed_content and len(str(feed_content).strip()) >= 450:
+            content_val = str(feed_content).strip()[:16000]
+            # Publisher-supplied feed body: stored immediately, never mislabelled
+            # as text fetched from the public article page.
+            content_status_val = "feed_content"
+            content_fetched_val = now
+        else:
+            content_val = None
+            content_status_val = None
+            content_fetched_val = None
         existing = find_existing_duplicate(session, canonical_url, title, summary)
         duplicate_of_id: int | None = None
         if existing is not None:
@@ -70,7 +114,9 @@ def store_feed_entries(
         article = Article(
             title=title[:900],
             summary=summary or None,
-            content=None,  # never store full scraped copyrighted text
+            content=content_val,
+            content_status=content_status_val,
+            content_fetched_at=content_fetched_val,
             source_id=source.id,
             url=raw.get("url") or canonical_url,
             canonical_url=canonical_url,
@@ -97,8 +143,19 @@ def store_feed_entries(
     return {"inserted": inserted, "skipped_duplicates": skipped}
 
 
+def embed_articles(session: Session, articles: list[Article], service: object | None = None) -> int:
+    """Embed the given articles using headline, summary and extracted text."""
+    if not articles:
+        return 0
+    embedding_service = service or get_embedding_service()
+    vectors = embedding_service.embed_texts([article_embedding_text(a) for a in articles])
+    for article, vector in zip(articles, vectors):
+        article.embedding = vector
+    session.commit()
+    return len(articles)
+
+
 def embed_missing_articles(session: Session, limit: int = 500) -> int:
-    service = get_embedding_service()
     articles = list(
         session.scalars(
             select(Article)
@@ -107,14 +164,16 @@ def embed_missing_articles(session: Session, limit: int = 500) -> int:
             .limit(limit)
         )
     )
-    if not articles:
+    return embed_articles(session, articles)
+
+
+def reembed_articles(session: Session, article_ids: list[int]) -> int:
+    """Recompute embeddings after extracted content changes for specific articles."""
+    ids = list(dict.fromkeys(int(article_id) for article_id in article_ids))
+    if not ids:
         return 0
-    texts = [f"{a.title}. {clean_summary(a.summary, 400)}" for a in articles]
-    vectors = service.embed_texts(texts)
-    for article, vector in zip(articles, vectors):
-        article.embedding = vector
-    session.commit()
-    return len(articles)
+    articles = list(session.scalars(select(Article).where(Article.id.in_(ids))))
+    return embed_articles(session, articles)
 
 
 def reprocess_articles(
@@ -122,17 +181,36 @@ def reprocess_articles(
     recompute_embeddings: bool = True,
     detect_duplicates: bool = True,
     rebuild_events: bool = True,
+    enrich_content: bool = False,
+    enrich_limit: int | None = None,
+    enrich_max_age_hours: int | None = None,
 ) -> dict[str, Any]:
+    settings = get_settings()
     stats: dict[str, Any] = {"embedding_backend": get_embedding_service().info()}
+    extracted_ids: list[int] = []
+    if enrich_content and settings.content_enrichment_enabled:
+        extraction = enrich_articles(
+            session,
+            limit=enrich_limit if enrich_limit is not None else settings.content_max_articles_per_run,
+            max_age_hours=(
+                enrich_max_age_hours
+                if enrich_max_age_hours is not None
+                else settings.content_max_age_hours
+            ),
+        )
+        extracted_ids = extraction.pop("extracted_article_ids", [])
+        stats["content_enrichment"] = extraction
     if recompute_embeddings:
         service = get_embedding_service()
         articles = list(session.scalars(select(Article).order_by(Article.published_at.desc()).limit(2000)))
         if articles:
-            vectors = service.embed_texts([f"{a.title}. {clean_summary(a.summary, 400)}" for a in articles])
+            vectors = service.embed_texts([article_embedding_text(a) for a in articles])
             for article, vector in zip(articles, vectors):
                 article.embedding = vector
             session.commit()
         stats["articles_embedded"] = len(articles)
+    elif extracted_ids:
+        stats["articles_reembedded"] = reembed_articles(session, extracted_ids)
     if detect_duplicates:
         stats["near_duplicates_flagged"] = mark_near_duplicates(session)
     if rebuild_events:
@@ -147,7 +225,11 @@ def collect_all(session: Session, source_slugs: list[str] | None = None) -> dict
     t0 = time.perf_counter()
 
     sources = list(
-        session.scalars(select(Source).order_by(Source.id))
+        session.scalars(
+            select(Source)
+            .where(Source.integration_type != "live_search")
+            .order_by(Source.id)
+        )
     )
     if not sources:
         from app.database.seed import seed_sources
@@ -254,8 +336,25 @@ def collect_all(session: Session, source_slugs: list[str] | None = None) -> dict
         )
 
     stats: dict[str, Any] = {}
+    extracted_content_ids: list[int] = []
+    if settings.content_enrichment_enabled:
+        try:
+            extraction = enrich_articles(
+                session,
+                source_ids=[source.id for source in enabled_sources],
+                limit=settings.content_max_articles_per_run,
+                max_age_hours=settings.content_max_age_hours,
+            )
+            extracted_content_ids = extraction.pop("extracted_article_ids", [])
+            stats["content_enrichment"] = extraction
+        except Exception as exc:  # extraction failure must not lose collected articles
+            logger.exception("Content enrichment failed")
+            session.rollback()
+            stats["content_enrichment"] = {"error": f"{type(exc).__name__}: {exc}"}
     try:
         stats["articles_embedded"] = embed_missing_articles(session)
+        if extracted_content_ids:
+            stats["articles_reembedded"] = reembed_articles(session, extracted_content_ids)
         stats["near_duplicates_flagged"] = mark_near_duplicates(session)
         stats["clustering"] = rebuild_event_clusters(session)
     except Exception as exc:  # processing failure must not lose collected articles

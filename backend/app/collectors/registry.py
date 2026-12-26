@@ -22,6 +22,9 @@ class SourceConfig:
     enabled: bool = True
     initial_status: str = "unknown"
     notes: str | None = None
+    # Additional verified section feeds (e.g. AI, Tech, Sports, World, Business)
+    # collected under the same publisher for broader, fresher coverage.
+    extra_feed_urls: tuple[str, ...] = ()
 
 
 SOURCES: list[SourceConfig] = [
@@ -33,6 +36,13 @@ SOURCES: list[SourceConfig] = [
         feed_url="https://feeds.bbci.co.uk/news/rss.xml",
         country="United Kingdom",
         region="global",
+        extra_feed_urls=(
+            "https://feeds.bbci.co.uk/news/technology/rss.xml",
+            "https://feeds.bbci.co.uk/sport/rss.xml",
+            "https://feeds.bbci.co.uk/sport/cricket/rss.xml",
+            "https://feeds.bbci.co.uk/news/science_and_environment/rss.xml",
+            "https://feeds.bbci.co.uk/news/business/rss.xml",
+        ),
     ),
     SourceConfig(
         name="CNN",
@@ -49,6 +59,10 @@ SOURCES: list[SourceConfig] = [
         feed_url="https://feeds.skynews.com/feeds/rss/home.xml",
         country="United Kingdom",
         region="global",
+        extra_feed_urls=(
+            "https://feeds.skynews.com/feeds/rss/world.xml",
+            "https://feeds.skynews.com/feeds/rss/technology.xml",
+        ),
     ),
     SourceConfig(
         name="Reuters",
@@ -89,6 +103,12 @@ SOURCES: list[SourceConfig] = [
         feed_url="https://www.theguardian.com/world/rss",
         country="United Kingdom",
         region="global",
+        extra_feed_urls=(
+            "https://www.theguardian.com/technology/artificialintelligenceai/rss",
+            "https://www.theguardian.com/uk/technology/rss",
+            "https://www.theguardian.com/sport/rss",
+            "https://www.theguardian.com/sport/cricket/rss",
+        ),
     ),
     SourceConfig(
         name="Al Jazeera",
@@ -96,6 +116,74 @@ SOURCES: list[SourceConfig] = [
         website_url="https://www.aljazeera.com",
         feed_url="https://www.aljazeera.com/xml/rss/all.xml",
         country="Qatar",
+        region="global",
+    ),
+    # ---------------- Global AI, Tech & Sports ----------------
+    SourceConfig(
+        name="TechCrunch",
+        slug="techcrunch",
+        website_url="https://techcrunch.com",
+        feed_url="https://techcrunch.com/category/artificial-intelligence/feed/",
+        country="United States",
+        region="global",
+    ),
+    SourceConfig(
+        name="The Verge",
+        slug="the-verge",
+        website_url="https://www.theverge.com",
+        feed_url="https://www.theverge.com/rss/ai-artificial-intelligence/index.xml",
+        country="United States",
+        region="global",
+        extra_feed_urls=(
+            "https://www.theverge.com/rss/index.xml",
+        ),
+    ),
+    SourceConfig(
+        name="Ars Technica",
+        slug="ars-technica",
+        website_url="https://arstechnica.com",
+        feed_url="https://arstechnica.com/ai/feed/",
+        country="United States",
+        region="global",
+    ),
+    SourceConfig(
+        name="MIT Technology Review",
+        slug="mit-tech-review",
+        website_url="https://www.technologyreview.com",
+        feed_url="https://www.technologyreview.com/topic/artificial-intelligence/feed",
+        country="United States",
+        region="global",
+    ),
+    SourceConfig(
+        name="OpenAI News",
+        slug="openai-news",
+        website_url="https://openai.com/news",
+        feed_url="https://openai.com/news/rss.xml",
+        country="United States",
+        region="global",
+    ),
+    SourceConfig(
+        name="Google AI Blog",
+        slug="google-ai-blog",
+        website_url="https://blog.google/technology/ai/",
+        feed_url="https://blog.google/technology/ai/rss/",
+        country="United States",
+        region="global",
+    ),
+    SourceConfig(
+        name="Hugging Face Blog",
+        slug="hugging-face-blog",
+        website_url="https://huggingface.co/blog",
+        feed_url="https://huggingface.co/blog/feed.xml",
+        country="United States",
+        region="global",
+    ),
+    SourceConfig(
+        name="ESPNcricinfo",
+        slug="espncricinfo",
+        website_url="https://www.espncricinfo.com",
+        feed_url="https://www.espncricinfo.com/rss/content/story/feeds/0.xml",
+        country="United Kingdom",
         region="global",
     ),
     # ---------------- Indian ----------------
@@ -106,6 +194,10 @@ SOURCES: list[SourceConfig] = [
         feed_url="https://feeds.feedburner.com/ndtvnews-top-stories",
         country="India",
         region="india",
+        extra_feed_urls=(
+            "https://feeds.feedburner.com/gadgets360-latest",
+            "https://feeds.feedburner.com/ndtvsports-latest",
+        ),
     ),
     SourceConfig(
         name="India Today",
@@ -114,6 +206,9 @@ SOURCES: list[SourceConfig] = [
         feed_url="https://www.indiatoday.in/rss/home",
         country="India",
         region="india",
+        extra_feed_urls=(
+            "https://www.indiatoday.in/rss/1206578",
+        ),
     ),
     SourceConfig(
         name="The Hindu",
@@ -122,6 +217,10 @@ SOURCES: list[SourceConfig] = [
         feed_url="https://www.thehindu.com/news/national/feeder/default.rss",
         country="India",
         region="india",
+        extra_feed_urls=(
+            "https://www.thehindu.com/sci-tech/technology/feeder/default.rss",
+            "https://www.thehindu.com/sport/feeder/default.rss",
+        ),
     ),
     SourceConfig(
         name="The Indian Express",
@@ -146,6 +245,9 @@ SOURCES: list[SourceConfig] = [
         feed_url="https://timesofindia.indiatimes.com/rssfeedstopstories.cms",
         country="India",
         region="india",
+        extra_feed_urls=(
+            "https://timesofindia.indiatimes.com/rssfeeds/4719148.cms",
+        ),
     ),
     SourceConfig(
         name="Hindustan Times",
@@ -154,6 +256,11 @@ SOURCES: list[SourceConfig] = [
         feed_url="https://www.hindustantimes.com/feeds/rss/india-news/rssfeed.xml",
         country="India",
         region="india",
+        extra_feed_urls=(
+            "https://www.hindustantimes.com/feeds/rss/cricket/rssfeed.xml",
+            "https://www.hindustantimes.com/feeds/rss/technology/rssfeed.xml",
+            "https://www.hindustantimes.com/feeds/rss/business/rssfeed.xml",
+        ),
     ),
     SourceConfig(
         name="The Economic Times",
@@ -162,6 +269,9 @@ SOURCES: list[SourceConfig] = [
         feed_url="https://economictimes.indiatimes.com/rssfeedstopstories.cms",
         country="India",
         region="india",
+        extra_feed_urls=(
+            "https://economictimes.indiatimes.com/tech/rssfeeds/13357270.cms",
+        ),
     ),
 ]
 

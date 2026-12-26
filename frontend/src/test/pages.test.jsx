@@ -8,6 +8,7 @@ import SettingsPage from '../pages/SettingsPage.jsx';
 import BookmarksPage from '../pages/BookmarksPage.jsx';
 import ExplorePage from '../pages/ExplorePage.jsx';
 import NewsFeedPage from '../pages/NewsFeedPage.jsx';
+import ArticleBriefModal from '../components/ArticleBriefModal.jsx';
 import { api } from '../services/api.js';
 import { ThemeProvider } from '../context/ThemeContext.jsx';
 import { ToastProvider } from '../context/ToastContext.jsx';
@@ -351,6 +352,82 @@ describe('BookmarksPage', () => {
     expect(screen.getByText('Sign in to see your bookmarks')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^sign in$/i })).toBeInTheDocument();
     expect(api.getBookmarks).not.toHaveBeenCalled();
+  });
+});
+
+describe('ArticleBriefModal', () => {
+  it('shows extracted text basis, preview and publisher attribution in the AI brief', async () => {
+    api.getArticleSummary.mockResolvedValue({
+      article_id: 42,
+      generated_by: 'ai:openrouter:nvidia/nemotron-3.5-super-vl:free',
+      summary: 'WHAT HAPPENED: Officials will meet next week [1].\nWHAT REMAINS UNCLEAR: The venue is not confirmed.',
+      entities: ['India', 'China'],
+      content_basis: 'extracted_article_text',
+      has_extracted_content: true,
+      content_word_count: 812,
+      content_excerpt: 'Senior officials from India and China will meet next week to resume border talks, according to people briefed on the agenda.',
+      source_url: article.url,
+      publisher: 'BBC News',
+      caveats: 'Generated from the headline and publicly extracted text of this publisher article page.',
+    });
+
+    renderApp(<ArticleBriefModal article={article} onClose={() => {}} />);
+
+    expect(await screen.findByText(/WHAT HAPPENED: Officials will meet next week/)).toBeInTheDocument();
+    expect(screen.getByText(/Extracted text · 812 words/)).toBeInTheDocument();
+    expect(screen.getByText('Publicly extracted text preview')).toBeInTheDocument();
+    expect(screen.getByText(/Senior officials from India and China will meet next week/)).toBeInTheDocument();
+    expect(screen.getByText(/Attributed to BBC News/i)).toBeInTheDocument();
+    expect(screen.getByText('Publisher summary')).toBeInTheDocument();
+    expect(api.getArticleSummary).toHaveBeenCalledWith(42);
+  });
+
+  it('labels publisher-supplied RSS article bodies honestly in the AI brief', async () => {
+    api.getArticleSummary.mockResolvedValue({
+      article_id: 42,
+      generated_by: 'ai:openrouter:nvidia/nemotron-3.5-super-vl:free',
+      summary: 'WHAT HAPPENED: Officials will meet next week [1].',
+      entities: ['India', 'China'],
+      content_basis: 'extracted_article_text',
+      content_status: 'feed_content',
+      has_extracted_content: true,
+      content_word_count: 812,
+      content_excerpt: 'Senior officials from India and China will meet next week to resume border talks, according to the feed body.',
+      source_url: article.url,
+      publisher: 'BBC News',
+      caveats: "Generated from the headline and the article text supplied in this publisher's own RSS feed.",
+    });
+
+    renderApp(<ArticleBriefModal article={article} onClose={() => {}} />);
+
+    expect(await screen.findByText(/WHAT HAPPENED: Officials will meet next week/)).toBeInTheDocument();
+    expect(screen.getByText(/Feed article text · 812 words/)).toBeInTheDocument();
+    expect(screen.getByText('Publisher feed text preview')).toBeInTheDocument();
+    expect(screen.queryByText('Publicly extracted text preview')).not.toBeInTheDocument();
+    expect(screen.getByText(/Supplied by the publisher in its own RSS feed/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Extracted politely from the publisher/i)).not.toBeInTheDocument();
+  });
+
+  it('labels summary-only briefs honestly when no article text was extracted', async () => {
+    api.getArticleSummary.mockResolvedValue({
+      article_id: 42,
+      generated_by: 'local_extractive',
+      summary: 'Senior officials will meet next week, according to a joint statement.',
+      entities: ['India'],
+      content_basis: 'publisher_summary',
+      has_extracted_content: false,
+      content_word_count: 0,
+      content_excerpt: null,
+      source_url: article.url,
+      publisher: 'BBC News',
+      caveats: 'Generated from this publisher headline and feed summary only.',
+    });
+
+    renderApp(<ArticleBriefModal article={article} onClose={() => {}} />);
+
+    expect(await screen.findByText('Publisher summary only')).toBeInTheDocument();
+    expect(screen.queryByText('Publicly extracted text preview')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Extracted text ·/)).not.toBeInTheDocument();
   });
 });
 

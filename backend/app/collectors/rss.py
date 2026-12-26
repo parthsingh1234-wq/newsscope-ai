@@ -25,6 +25,21 @@ from app.processing.text import (
 
 logger = logging.getLogger(__name__)
 
+# Obvious ad/affiliate redirect hosts occasionally embedded inside RSS feeds.
+_SPONSORED_HOSTS = (
+    "lendingtree.com",
+    "doubleclick.net",
+    "googlesyndication.com",
+    "outbrain.com",
+    "taboola.com",
+    "amazon.com/dp/",
+)
+
+
+def _is_sponsored_link(url: str) -> bool:
+    lowered = (url or "").lower()
+    return any(host in lowered for host in _SPONSORED_HOSTS) or "csource=cnn" in lowered
+
 
 class FeedFetchError(RuntimeError):
     def __init__(self, message: str, status_code: int | None = None) -> None:
@@ -46,6 +61,7 @@ class NormalizedEntry:
     published_at: datetime
     title_hash: str
     content_hash: str
+    feed_content: str | None = None
 
 
 @dataclass
@@ -110,16 +126,30 @@ def normalize_entry(entry: Any, source_name: str = "") -> NormalizedEntry | None
     """Normalize a feedparser entry into article fields. Returns None if unusable."""
     title = normalize_whitespace(str(entry.get("title") or ""))
     link = str(entry.get("link") or "").strip()
-    if not title or len(title) < 5 or not is_safe_http_url(link):
+    if not title or len(title) < 5 or not is_safe_http_url(link) or _is_sponsored_link(link):
         return None
-    # Prefer https upgrade for CNN-style http-only feed links? Keep original URL exactly as published.
+    if "#publisher=newsstand" in link:
+        link = link.split("#publisher=newsstand", 1)[0]
     canonical = canonicalize_url(link)
     raw_summary = str(entry.get("summary") or entry.get("description") or "")
+    raw_content = ""
+    content_items = entry.get("content") or []
+    if content_items and isinstance(content_items[0], dict):
+        raw_content = str(content_items[0].get("value") or "")
     if not raw_summary:
-        content = entry.get("content") or []
-        if content and isinstance(content[0], dict):
-            raw_summary = str(content[0].get("value") or "")
-    summary = clean_summary(raw_summary, max_chars=480)
+        raw_summary = raw_content
+    summary = clean_summary(raw_summary, max_chars=700)
+    # If the RSS feed itself publishes rich body text (e.g. content:encoded on
+    # TechCrunch, The Verge, Guardian, Ars Technica, Hugging Face), store it as
+    # publisher-provided feed body text (labelled "feed_content", not page-extracted).
+    feed_content: str | None = None
+    candidate_html = raw_content if len(raw_content) >= len(raw_summary) else raw_summary
+    if candidate_html and len(candidate_html) >= 450:
+        from app.processing.text import strip_html
+
+        plain_body = strip_html(candidate_html)
+        if len(plain_body) >= 450 and len(plain_body) >= len(summary) + 120:
+            feed_content = plain_body[:16000]
     published_at = (
         parse_struct_time(entry.get("published_parsed"))
         or parse_struct_time(entry.get("updated_parsed"))
@@ -138,10 +168,11 @@ def normalize_entry(entry: Any, source_name: str = "") -> NormalizedEntry | None
         category=category,
         tags=tags,
         language=language,
-        thumbnail_url=_extract_thumbnail(entry, raw_summary),
+        thumbnail_url=_extract_thumbnail(entry, raw_summary or raw_content),
         published_at=published_at,
         title_hash=title_hash(title),
         content_hash=content_hash(title, summary),
+        feed_content=feed_content,
     )
 
 

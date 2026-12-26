@@ -150,19 +150,34 @@ export default function EventDetailPage() {
               <h2 className="flex items-center gap-2 text-base font-semibold text-slate-900 dark:text-white">
                 <Sparkles className="h-4 w-4 text-accent-600 dark:text-accent-400" /> AI event synthesis
               </h2>
-              {summary?.generated_by ? (
-                <span className="chip bg-slate-100 font-mono text-[10px] text-slate-500 dark:bg-ink-800 dark:text-slate-400">
-                  {summary.generated_by}
-                </span>
-              ) : null}
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                {summary?.sources?.length ? (
+                  <span className="chip bg-slate-100 text-[10px] text-slate-500 dark:bg-ink-800 dark:text-slate-400">
+                    {summary.full_text_sources || 0}/{summary.sources.length} reports with full article text
+                  </span>
+                ) : null}
+                {summary?.generated_by ? (
+                  <span className="chip bg-slate-100 font-mono text-[10px] text-slate-500 dark:bg-ink-800 dark:text-slate-400">
+                    {summary.generated_by}
+                  </span>
+                ) : null}
+              </div>
             </div>
 
             {event.loading ? (
               <LoadingBlock lines={5} />
             ) : summary ? (
               <>
-                <div className="rounded-xl border border-accent-500/25 bg-accent-500/[0.06] p-4">
+                <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50/70 p-4 dark:border-ink-700 dark:bg-ink-850/60">
                   <p className="whitespace-pre-line text-sm leading-relaxed text-slate-700 dark:text-slate-200">{summary.overview}</p>
+                  {summary.sources?.length ? (
+                    <p className="mt-3 border-t border-slate-200 pt-3 text-[11px] leading-relaxed text-slate-500 dark:border-ink-700 dark:text-slate-400">
+                      Grounded in {summary.sources.length} collected report{summary.sources.length === 1 ? '' : 's'} —{' '}
+                      {summary.full_text_sources
+                        ? `${summary.full_text_sources} include full article text (extracted publicly or supplied in the publisher's RSS feed); the rest use publisher-provided summaries and headlines.`
+                        : 'none had full article text, so this synthesis uses publisher-provided summaries and headlines.'}
+                    </p>
+                  ) : null}
                 </div>
 
                 {summary.key_developments?.length ? (

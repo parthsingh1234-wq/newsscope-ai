@@ -68,7 +68,7 @@ export default function EventClustersPage() {
       >
         <div className="grid gap-3 rounded-xl border border-slate-200 bg-white p-4 dark:border-ink-700 dark:bg-ink-900 sm:grid-cols-2 lg:grid-cols-4">
           {[
-            { step: '1', title: 'Embed & cluster', text: 'Headlines and summaries are vectorised, then grouped with agglomerative cosine clustering.' },
+            { step: '1', title: 'Embed & cluster', text: 'Headlines, summaries and article text when available are vectorised, then grouped with agglomerative cosine clustering.' },
             { step: '2', title: 'Validate', text: 'A 72-hour window, entity overlap and centroid checks split stories that only share vocabulary.' },
             { step: '3', title: 'Corroborate', text: 'Only clusters with 2+ articles from 2+ publishers become events; syndicated copies attach to the original.' },
             { step: '4', title: 'Understand', text: 'Each event gets a cited summary and a side-by-side coverage comparison.' },

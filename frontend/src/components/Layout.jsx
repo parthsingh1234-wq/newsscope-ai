@@ -192,7 +192,7 @@ export default function Layout() {
         <div className="mt-4 space-y-3">
           <SystemPulse />
           <p className="px-1 text-[10px] leading-relaxed text-slate-400 dark:text-slate-500">
-            Headlines link to original publishers. NewsScope stores metadata and permitted summaries only.
+            Headlines link to original publishers. NewsScope stores metadata, permitted summaries and capped public article text where allowed.
           </p>
         </div>
       </aside>
@@ -313,7 +313,7 @@ export default function Layout() {
               <span className="font-semibold text-slate-700 dark:text-slate-200">NewsScope AI</span> — See the complete picture. All articles
               link to the original publisher.
             </p>
-            <p>AI summaries are generated from collected headlines and summaries, with source links. Always verify with the original publisher.</p>
+            <p>AI summaries are generated from collected headlines and publisher summaries, plus full article text when available (publicly extracted or publisher-provided in its RSS feed), with source links. Always verify with the original publisher.</p>
           </div>
         </footer>
       </div>

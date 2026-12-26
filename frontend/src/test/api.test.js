@@ -92,10 +92,13 @@ describe('api client requests', () => {
     expect(calls[0].method).toBe('post');
     expect(calls[0].headers['X-Admin-Key']).toBe('super-secret');
     expect(calls[0].data).toBe(JSON.stringify({ source_slugs: ['bbc-news'] }));
+    // Collection now includes polite public-page extraction, so admin calls use a longer timeout.
+    expect(calls[0].timeout).toBe(300000);
 
     await api.adminReprocess('super-secret', { rebuild_events: true });
     expect(calls[1].url).toBe('/admin/reprocess');
     expect(calls[1].data).toBe(JSON.stringify({ rebuild_events: true }));
+    expect(calls[1].timeout).toBe(300000);
   });
 
   it('surfaces backend error details without retrying 4xx responses', async () => {

@@ -28,6 +28,14 @@ def latest_collection_timestamp(session: Session) -> datetime | None:
 def get_analytics(session: Session) -> AnalyticsResponse:
     now = datetime.now(timezone.utc)
     total_articles = int(session.scalar(select(func.count(Article.id))) or 0)
+    articles_with_content = int(
+        session.scalar(
+            select(func.count(Article.id)).where(
+                Article.content.is_not(None), func.length(Article.content) > 0
+            )
+        )
+        or 0
+    )
     articles_last_24h = int(
         session.scalar(
             select(func.count(Article.id)).where(
@@ -37,13 +45,14 @@ def get_analytics(session: Session) -> AnalyticsResponse:
         or 0
     )
     total_events = int(session.scalar(select(func.count(Event.id))) or 0)
-    total_sources = int(session.scalar(select(func.count(Source.id))) or 0)
+    curated_filter = Source.integration_type != "live_search"
+    total_sources = int(session.scalar(select(func.count(Source.id)).where(curated_filter)) or 0)
     active_sources = int(
-        session.scalar(select(func.count(Source.id)).where(Source.status == "active")) or 0
+        session.scalar(select(func.count(Source.id)).where(curated_filter, Source.status == "active")) or 0
     )
     unavailable_sources = int(
         session.scalar(
-            select(func.count(Source.id)).where(Source.status.in_(["unavailable", "error"]))
+            select(func.count(Source.id)).where(curated_filter, Source.status.in_(["unavailable", "error"]))
         )
         or 0
     )
@@ -51,6 +60,7 @@ def get_analytics(session: Session) -> AnalyticsResponse:
     by_source_rows = session.execute(
         select(Source.id, Source.name, Source.region, Source.country, func.count(Article.id))
         .outerjoin(Article, Article.source_id == Source.id)
+        .where(curated_filter)
         .group_by(Source.id, Source.name, Source.region, Source.country)
         .order_by(func.count(Article.id).desc())
     ).all()
@@ -98,7 +108,10 @@ def get_analytics(session: Session) -> AnalyticsResponse:
     for article in recent_articles:
         if article.duplicate_of_id is not None:
             continue
-        text = f"{article.title}. {strip_html(article.summary or '')[:500]}"
+        text = (
+            f"{article.title}. {strip_html(article.summary or '')[:400]}. "
+            f"{strip_html(article.content or '')[:800]}"
+        )
         for entity in set(extractor.extract(text, limit=8)):
             entity_counter[entity] += 1
     top_entities = [
@@ -118,6 +131,7 @@ def get_analytics(session: Session) -> AnalyticsResponse:
         timeline=timeline,
         latest_collected_at=latest_collection_timestamp(session),
         latest_published_at=ensure_utc(latest_published_at) if latest_published_at else None,
+        articles_with_content=articles_with_content,
         top_entities=top_entities,
     )
 
@@ -126,6 +140,7 @@ def get_source_status(session: Session) -> SourceStatusResponse:
     rows = session.execute(
         select(Source, func.count(Article.id))
         .outerjoin(Article, Article.source_id == Source.id)
+        .where(Source.integration_type != "live_search")
         .group_by(Source.id)
         .order_by(Source.region.desc(), Source.name.asc())
     ).all()

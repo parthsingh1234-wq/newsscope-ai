@@ -17,6 +17,8 @@ os.environ["AI_PROVIDER"] = "none"
 os.environ["SEED_SOURCES_ON_STARTUP"] = "false"
 os.environ["AUTO_CREATE_TABLES"] = "false"
 os.environ["ENVIRONMENT"] = "test"
+# Tests never hit publisher pages unless a test explicitly injects an extractor.
+os.environ["CONTENT_ENRICHMENT_ENABLED"] = "false"
 
 from fastapi.testclient import TestClient  # noqa: E402
 from sqlalchemy import delete  # noqa: E402

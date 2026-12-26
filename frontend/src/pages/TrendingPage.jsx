@@ -141,7 +141,7 @@ export default function TrendingPage() {
         eyebrow="Trending Topics"
         icon={TrendingUp}
         title="What the news cycle is talking about"
-        description="Topics are extracted from recent headlines and summaries, then ranked by article volume, how many different publishers are covering them, and how quickly they are accelerating. Expand a topic to see the underlying reports."
+        description="Topics are extracted from recent headlines, summaries and full article text when available, then ranked by article volume, how many different publishers are covering them, and how quickly they are accelerating. Expand a topic to see the underlying reports."
         actions={
           <div className="inline-flex rounded-lg bg-slate-100 p-1 dark:bg-ink-850" role="group" aria-label="Trending time window">
             {TRENDING_WINDOWS.map((option) => (

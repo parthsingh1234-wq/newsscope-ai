@@ -153,6 +153,14 @@ def create_app() -> FastAPI:
                     "articles": int(db.scalar(select(func.count(Article.id))) or 0),
                     "events": int(db.scalar(select(func.count(Event.id))) or 0),
                     "sources": int(db.scalar(select(func.count(Source.id))) or 0),
+                    "articles_with_content": int(
+                        db.scalar(
+                            select(func.count(Article.id)).where(
+                                Article.content.is_not(None), func.length(Article.content) > 0
+                            )
+                        )
+                        or 0
+                    ),
                 }
         except Exception as exc:
             payload["dependencies"]["database"] = {

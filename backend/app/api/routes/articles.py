@@ -12,7 +12,7 @@ from app.core.config import get_settings
 from app.database.session import get_db
 from app.models.models import Article, Source
 from app.processing.entities import get_entity_extractor
-from app.processing.summarizer import summarize_article_ai
+from app.processing.summarizer import article_material, has_full_text, summarize_article_ai
 from app.schemas.schemas import ArticleOut, PaginatedArticles
 from app.services.search import _apply_filters
 
@@ -40,7 +40,13 @@ def list_articles(
     )
     if q and q.strip():
         like = f"%{q.strip()}%"
-        stmt = stmt.where(or_(Article.title.ilike(like), Article.summary.ilike(like)))
+        stmt = stmt.where(
+            or_(
+                Article.title.ilike(like),
+                Article.summary.ilike(like),
+                Article.content.ilike(like),
+            )
+        )
     order = Article.published_at.desc() if sort == "latest" else Article.published_at.asc()
     stmt = stmt.order_by(order, Article.id.desc())
 
@@ -76,18 +82,44 @@ def get_article_summary(article_id: int, db: Session = Depends(get_db)) -> dict:
     if not article:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Article not found.")
     summary_text, generated_by = summarize_article_ai(article)
-    entities = get_entity_extractor().extract(
-        f"{article.title}. {article.summary or ''}", limit=12
-    )
+    _, basis = article_material(article)
+    entity_text = f"{article.title}. {article.summary or ''}. {(article.content or '')[:4000]}"
+    entities = get_entity_extractor().extract(entity_text, limit=12)
+    if basis == "extracted_article_text" and article.content_status == "feed_content":
+        caveats = (
+            "Generated from the headline and the article text supplied in this publisher's "
+            "own RSS feed. Feed bodies can be truncated or differ from the published page — "
+            "follow the original article link for full context."
+        )
+    elif basis == "extracted_article_text":
+        caveats = (
+            "Generated from the headline and publicly extracted text of this publisher's "
+            "article page (robots.txt respected; no paywall or login bypassed). Extracted "
+            "text is capped and may be incomplete — follow the original article link for "
+            "full context."
+        )
+    elif basis == "publisher_summary":
+        caveats = (
+            "Generated from this publisher's headline and feed summary only; the full "
+            "article page was not publicly available for extraction. Follow the original "
+            "article link for full context."
+        )
+    else:
+        caveats = (
+            "Generated from this publisher's headline only; no summary or full article "
+            "text was available. Follow the original article link for full context."
+        )
     return {
         "article_id": article.id,
         "summary": summary_text,
         "generated_by": generated_by,
         "entities": entities,
+        "content_basis": basis,
+        "has_extracted_content": has_full_text(article),
+        "content_status": article.content_status,
+        "content_word_count": article.content_word_count,
+        "content_excerpt": article.content_excerpt,
         "source_url": article.url,
         "publisher": article.source.name,
-        "caveats": (
-            "Generated from this publisher's headline and summary only. "
-            "Follow the original article link for full context."
-        ),
+        "caveats": caveats,
     }

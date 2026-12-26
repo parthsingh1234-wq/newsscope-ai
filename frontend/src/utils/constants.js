@@ -1,4 +1,5 @@
 export const CATEGORY_OPTIONS = [
+  'Artificial Intelligence',
   'Politics',
   'Conflict & Security',
   'Business & Economy',

@@ -62,6 +62,14 @@ class ArticleOut(BaseModel):
     id: int
     title: str
     summary: str | None = None
+    # Short attributed preview of stored article text (never the full body).
+    content_excerpt: str | None = None
+    # "extracted" (public article page), "feed_content" (publisher RSS body) or
+    # an honest failure status when page extraction was attempted.
+    content_status: str | None = None
+    content_word_count: int = 0
+    has_extracted_content: bool = False
+    content_fetched_at: datetime | None = None
     url: str
     canonical_url: str
     author: str | None = None
@@ -112,6 +120,11 @@ class SearchResponse(BaseModel):
     threshold: float
     took_ms: float
     results: list[SearchResult]
+    live_search_used: bool = False
+    live_results_added: int = 0
+    live_results_enriched: int = 0
+    live_search_sources: list[str] = Field(default_factory=list)
+    live_search_note: str | None = None
 
 
 class KeyDevelopment(BaseModel):
@@ -138,6 +151,10 @@ class EventSummaryOut(BaseModel):
     entities: list[str]
     caveats: str
     sources: list[SummarySource]
+    # How many cited reports had full article text (extracted from the public
+    # page or supplied by the publisher's RSS feed) available to the synthesis
+    # prompt; the rest were grounded in publisher-provided summaries.
+    full_text_sources: int = 0
 
 
 class EventOut(BaseModel):
@@ -267,6 +284,7 @@ class AnalyticsResponse(BaseModel):
     timeline: list[dict[str, Any]]
     latest_collected_at: datetime | None = None
     latest_published_at: datetime | None = None
+    articles_with_content: int = 0
     top_entities: list[dict[str, Any]] = Field(default_factory=list)
 
 
@@ -324,6 +342,7 @@ class ReprocessRequest(BaseModel):
     recompute_embeddings: bool = True
     detect_duplicates: bool = True
     rebuild_events: bool = True
+    enrich_content: bool = False
 
 
 class SearchMode(str):

@@ -4,7 +4,7 @@ from __future__ import annotations
 import logging
 from typing import Generator
 
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -52,9 +52,35 @@ engine: Engine = build_engine()
 SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False, expire_on_commit=False)
 
 
+# Additive columns introduced after the initial schema. ``create_all`` creates
+# missing tables but never alters existing ones, so local SQLite/Postgres files
+# from earlier versions receive these columns here. Supabase/Postgres deployments
+# can also apply migrations/003_article_content_enrichment.sql manually.
+_ADDITIVE_ARTICLE_COLUMNS: tuple[tuple[str, str], ...] = (
+    ("content_status", "ALTER TABLE articles ADD COLUMN content_status VARCHAR(32)"),
+    ("content_fetched_at", "ALTER TABLE articles ADD COLUMN content_fetched_at TIMESTAMP"),
+    ("content_error", "ALTER TABLE articles ADD COLUMN content_error VARCHAR(500)"),
+)
+
+
+def _ensure_additive_columns(target_engine: Engine) -> None:
+    inspector = inspect(target_engine)
+    if "articles" not in inspector.get_table_names():
+        return
+    existing = {column["name"] for column in inspector.get_columns("articles")}
+    missing = [(name, ddl) for name, ddl in _ADDITIVE_ARTICLE_COLUMNS if name not in existing]
+    if not missing:
+        return
+    with target_engine.begin() as connection:
+        for _, ddl in missing:
+            connection.execute(text(ddl))
+
+
 def init_db(target_engine: Engine | None = None) -> None:
-    """Create tables if they do not exist. Safe to call repeatedly."""
-    Base.metadata.create_all(bind=target_engine or engine)
+    """Create missing tables and additive columns. Safe to call repeatedly."""
+    engine_to_use = target_engine or engine
+    Base.metadata.create_all(bind=engine_to_use)
+    _ensure_additive_columns(engine_to_use)
 
 
 def get_db() -> Generator[Session, None, None]:

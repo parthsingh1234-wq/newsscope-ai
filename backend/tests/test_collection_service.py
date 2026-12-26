@@ -77,6 +77,8 @@ def test_collect_all_persists_articles_clusters_and_handles_failures(db, seeded_
     assert result["articles_skipped_duplicates"] == 0
     assert result["processing"]["articles_embedded"] == 3
     assert result["processing"]["clustering"]["events_created"] == 1
+    # Enrichment is disabled in the test environment, so no public page is fetched.
+    assert "content_enrichment" not in result["processing"]
 
     # Each channel is reported honestly
     channels = {c["slug"]: c for c in result["channels"]}
@@ -121,8 +123,8 @@ def test_collect_all_without_filter_includes_unavailable_sources(db, seeded_sour
 
     monkeypatch.setattr(collection_service, "_fetch_for_source", fake_fetch)
     result = collection_service.collect_all(db)
-    assert result["sources_checked"] == 11
-    assert result["sources_failed"] == 11
+    assert result["sources_checked"] == 19
+    assert result["sources_failed"] == 19
     assert result["sources_unavailable"] == 3
     assert result["articles_inserted"] == 0
     assert db.scalar(select(func.count(Article.id))) == 0
