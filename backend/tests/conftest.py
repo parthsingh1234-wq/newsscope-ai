@@ -39,6 +39,8 @@ from app.models.models import (  # noqa: E402
 from app.processing.classifier import classify_article  # noqa: E402
 from app.processing.embeddings import get_embedding_service  # noqa: E402
 from app.processing.text import canonicalize_url, content_hash, title_hash  # noqa: E402
+from app.services.ai_news import clear_ai_news_cache  # noqa: E402
+from app.services.refresh import reset_refresh_state  # noqa: E402
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -49,6 +51,8 @@ def _create_schema():
 
 @pytest.fixture(autouse=True)
 def _clean_database():
+    reset_refresh_state()
+    clear_ai_news_cache()
     with SessionLocal() as db:
         for model in (EventArticle, Bookmark, SearchHistory, Event, Article, User, Source):
             db.execute(delete(model))

@@ -5,65 +5,143 @@
 @layer base {
   :root {
     color-scheme: light;
+    --ns-canvas: #eef1f6;
+    --ns-grid: rgba(15, 23, 42, 0.03);
   }
   .dark {
     color-scheme: dark;
+    --ns-canvas: #070d1b;
+    --ns-grid: rgba(255, 255, 255, 0.035);
   }
   html {
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     scroll-behavior: smooth;
+    background-color: var(--ns-canvas);
   }
   body {
-    @apply bg-ink-50 text-ink-900 dark:bg-ink-950 dark:text-slate-100 font-sans antialiased;
+    @apply font-body text-ink dark:text-slate-100;
+    min-height: 100vh;
+    background-color: var(--ns-canvas);
+    background-image:
+      linear-gradient(to right, var(--ns-grid) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--ns-grid) 1px, transparent 1px);
+    background-size: 48px 48px;
+    background-attachment: fixed;
+    font-feature-settings: 'kern' 1, 'liga' 1;
   }
   ::selection {
-    @apply bg-accent-500/30;
+    @apply bg-bbc-red/20;
+  }
+  h1,
+  h2,
+  h3,
+  h4 {
+    @apply font-display;
   }
   * {
     scrollbar-width: thin;
-    scrollbar-color: rgba(100, 116, 139, 0.4) transparent;
+    scrollbar-color: rgba(100, 116, 139, 0.45) transparent;
   }
 }
 
 @layer components {
+  /* Modern Glass surfaces: frosted translucent cards, hairline borders, soft depth. */
   .card {
-    @apply rounded-xl border border-slate-200/80 bg-white shadow-card dark:border-ink-700/70 dark:bg-ink-900 dark:shadow-card-dark;
+    @apply relative rounded-2xl border border-white/50 bg-white/60 text-ink shadow-glass backdrop-blur-xl dark:border-white/10 dark:bg-slate-900/60 dark:text-slate-100 dark:shadow-glass-dark;
+  }
+  .card-solid {
+    @apply relative rounded-2xl border border-slate-200/80 bg-white/95 text-ink shadow-sm dark:border-white/10 dark:bg-slate-900/80 dark:text-slate-100;
+  }
+  .card-strong {
+    @apply relative rounded-2xl border border-white/45 border-t-white/85 bg-white/70 text-ink shadow-glass backdrop-blur-xl dark:border-white/10 dark:border-t-white/20 dark:bg-slate-900/65 dark:text-slate-100 dark:shadow-glass-dark;
   }
   .card-muted {
-    @apply rounded-xl border border-slate-200/70 bg-slate-50/70 dark:border-ink-700/60 dark:bg-ink-850/70;
+    @apply rounded-2xl border border-white/40 bg-white/40 dark:border-white/10 dark:bg-slate-900/40;
   }
+  .glass-dark-card {
+    @apply relative overflow-hidden rounded-2xl border border-white/10 border-t-white/25 bg-slate-950/75 text-white shadow-glass-dark backdrop-blur-xl;
+  }
+  .glass-label {
+    @apply inline-flex items-center gap-1.5 rounded-full border border-white/15 border-t-white/30 bg-slate-950/55 px-3 py-1.5 font-display text-[11px] font-bold uppercase leading-none tracking-[0.08em] text-white shadow-glass-dark backdrop-blur-md;
+  }
+
   .btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-ink-950 disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 font-display text-[14px] font-semibold leading-none tracking-[0.01em] transition-all duration-150 focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bbc-red disabled:cursor-not-allowed disabled:opacity-50 dark:focus-visible:outline-red-300;
   }
   .btn-primary {
-    @apply btn bg-accent-600 text-white hover:bg-accent-700 active:bg-accent-800;
+    @apply btn bg-bbc-red text-white shadow-sm hover:bg-bbc-red-hover active:bg-bbc-red-active;
   }
   .btn-secondary {
-    @apply btn border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-ink-600 dark:bg-ink-800 dark:text-slate-200 dark:hover:bg-ink-700;
+    @apply btn border border-white/60 bg-white/60 text-ink shadow-sm backdrop-blur-md hover:bg-white/90 dark:border-white/15 dark:bg-white/10 dark:text-slate-100 dark:hover:bg-white/15;
   }
   .btn-ghost {
-    @apply btn text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-ink-800;
+    @apply btn text-ink-600 hover:bg-white/60 hover:text-bbc-red dark:text-slate-300 dark:hover:bg-white/10 dark:hover:text-white;
   }
   .btn-danger {
-    @apply btn bg-red-600 text-white hover:bg-red-700;
+    @apply btn bg-red-700 text-white hover:bg-red-800 active:bg-red-900;
+  }
+  .pill {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-full border border-white/50 bg-white/60 px-4 py-2 font-display text-[13px] font-semibold leading-none text-ink shadow-sm backdrop-blur-md transition-colors hover:bg-white/90 dark:border-white/10 dark:bg-white/10 dark:text-slate-100 dark:hover:bg-white/15;
+  }
+  .pill-red {
+    @apply pill border-transparent bg-bbc-red text-white hover:bg-bbc-red-hover dark:border-transparent dark:bg-bbc-red dark:text-white dark:hover:bg-bbc-red-hover;
+  }
+  .icon-button {
+    @apply inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-hairline bg-white/60 text-ink backdrop-blur-md transition-colors hover:bg-white/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-bbc-red dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10 dark:hover:text-white;
   }
   .input {
-    @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-accent-500 focus:outline-none focus:ring-2 focus:ring-accent-500/25 dark:border-ink-600 dark:bg-ink-850 dark:text-slate-100 dark:placeholder:text-slate-500;
+    @apply w-full rounded-xl border border-slate-200/80 bg-white/70 px-3.5 py-2.5 text-sm text-ink shadow-sm backdrop-blur-md placeholder:text-slate-400 focus:border-bbc-red focus:outline-none focus:ring-2 focus:ring-bbc-red/20 dark:border-white/10 dark:bg-slate-900/60 dark:text-slate-100 dark:placeholder:text-slate-500;
   }
   .label {
-    @apply mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400;
+    @apply mb-1.5 block text-[11px] font-bold uppercase leading-none tracking-[0.08em] text-ink-muted dark:text-slate-400;
   }
   .chip {
-    @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium;
+    @apply inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold leading-snug tracking-[0.01em];
   }
   .section-title {
-    @apply text-sm font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400;
+    @apply text-[11px] font-bold uppercase leading-none tracking-[0.08em] text-ink-muted dark:text-slate-400;
   }
   .link-underline {
-    @apply underline decoration-slate-300 underline-offset-4 transition-colors hover:text-accent-600 hover:decoration-accent-500 dark:decoration-ink-500 dark:hover:text-accent-400;
+    @apply underline decoration-rule-strong underline-offset-4 transition-colors hover:text-bbc-red hover:decoration-bbc-red dark:decoration-ink-500 dark:hover:text-red-300;
   }
   .prose-news p {
     @apply mb-3 leading-relaxed;
   }
+  .story-kicker {
+    @apply inline-block font-display text-[11px] font-bold uppercase leading-none tracking-[0.08em] text-bbc-red dark:text-red-300;
+  }
+  .story-kicker-muted {
+    @apply inline-block font-display text-[11px] font-bold uppercase leading-none tracking-[0.08em] text-ink-muted dark:text-slate-400;
+  }
+  .story-headline {
+    @apply font-display font-semibold leading-[1.28] tracking-[-0.015em] text-ink transition-colors group-hover:text-bbc-red dark:text-white dark:group-hover:text-red-300;
+  }
+  .rule-top {
+    @apply border-t border-rule dark:border-white/10;
+  }
+  .rule-top-strong {
+    @apply border-t border-slate-300 dark:border-white/20;
+  }
+}
+
+@layer utilities {
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* Keep hairline dividers legible on the dark canvas without touching every call site. */
+.dark .border-rule {
+  border-color: rgba(255, 255, 255, 0.1);
+}
+.dark .border-rule-strong {
+  border-color: rgba(255, 255, 255, 0.18);
+}
+.dark .divide-rule > :not([hidden]) ~ :not([hidden]) {
+  border-color: rgba(255, 255, 255, 0.1);
 }

@@ -178,7 +178,7 @@ export default function ExplorePage() {
             <div className="flex flex-wrap items-end gap-3">
               <div className="min-w-[180px] flex-1">
                 <span className="label">Search mode</span>
-                <div className="inline-flex w-full rounded-lg bg-slate-100 p-1 dark:bg-ink-850 sm:w-auto" role="group" aria-label="Search mode">
+                <div className="inline-flex w-full rounded-full border border-rule-strong bg-white/70 p-1 shadow-sm dark:border-white/15 dark:bg-white/5 sm:w-auto" role="group" aria-label="Search mode">
                   {[
                     { key: 'hybrid', label: 'Hybrid', icon: Sparkles },
                     { key: 'semantic', label: 'Semantic', icon: Gauge },
@@ -191,10 +191,10 @@ export default function ExplorePage() {
                         type="button"
                         onClick={() => setMode(item.key)}
                         aria-pressed={mode === item.key}
-                        className={`flex flex-1 items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors sm:flex-none ${
+                        className={`flex flex-1 items-center justify-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors sm:flex-none ${
                           mode === item.key
-                            ? 'bg-white text-slate-900 shadow-sm dark:bg-ink-700 dark:text-white'
-                            : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
+                            ? 'bg-bbc-red text-white shadow-sm'
+                            : 'text-ink-500 hover:text-bbc-red dark:text-slate-400 dark:hover:text-white'
                         }`}
                       >
                         <Icon className="h-3.5 w-3.5" /> {item.label}
@@ -249,7 +249,7 @@ export default function ExplorePage() {
             <p className="mt-3 text-xs leading-relaxed text-slate-500 dark:text-slate-400">{MODE_HELP[mode]}</p>
 
             {showAdvanced ? (
-              <div className="mt-4 grid gap-4 border-t border-slate-200 pt-4 dark:border-ink-700 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="mt-4 grid gap-4 border-t border-slate-200 pt-4 dark:border-white/10 sm:grid-cols-2 lg:grid-cols-3">
                 <SelectField label="Publisher" value={filters.publisher} onChange={(v) => setFilters((f) => ({ ...f, publisher: v }))}>
                   <option value="">All publishers</option>
                   <optgroup label="Global">
@@ -308,7 +308,7 @@ export default function ExplorePage() {
                         type="checkbox"
                         checked={filters.with_content}
                         onChange={(event) => setFilters((f) => ({ ...f, with_content: event.target.checked }))}
-                        className="h-4 w-4 rounded border-slate-300 text-accent-600 focus:ring-accent-500 dark:border-ink-600 dark:bg-ink-850"
+                        className="h-4 w-4 rounded border-slate-300 text-accent-600 focus:ring-accent-500 dark:border-white/15 dark:bg-white/5"
                       />
                       Full text only
                     </label>
@@ -317,7 +317,7 @@ export default function ExplorePage() {
                         type="checkbox"
                         checked={filters.include_duplicates}
                         onChange={(event) => setFilters((f) => ({ ...f, include_duplicates: event.target.checked }))}
-                        className="h-4 w-4 rounded border-slate-300 text-accent-600 focus:ring-accent-500 dark:border-ink-600 dark:bg-ink-850"
+                        className="h-4 w-4 rounded border-slate-300 text-accent-600 focus:ring-accent-500 dark:border-white/15 dark:bg-white/5"
                       />
                       Include syndicated copies
                     </label>
@@ -332,7 +332,7 @@ export default function ExplorePage() {
 
           {/* Live global discovery notice */}
           {data?.live_search_used && data?.live_search_note && !searchState.loading ? (
-            <div className="flex items-center gap-2 rounded-xl border border-emerald-500/25 bg-emerald-500/[0.07] px-4 py-2.5 text-xs text-emerald-800 dark:text-emerald-200">
+            <div className="flex items-center gap-2 border border-emerald-600/25 border-l-4 border-l-emerald-600 bg-emerald-50/70 px-4 py-2.5 text-xs text-emerald-900 dark:border-emerald-500/25 dark:border-l-emerald-500 dark:bg-emerald-500/[0.07] dark:text-emerald-200">
               <Globe2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
               <span>
                 <strong className="font-semibold">Live global discovery:</strong> {data.live_search_note}
@@ -369,7 +369,7 @@ export default function ExplorePage() {
             </div>
           ) : data && data.results.length ? (
             <>
-              <div className={`grid gap-4 md:grid-cols-2 ${searchState.loading ? 'opacity-60 transition-opacity' : ''}`}>
+              <div className={`grid gap-x-6 gap-y-8 md:grid-cols-2 ${searchState.loading ? 'opacity-60 transition-opacity' : ''}`}>
                 {data.results.map((result) => (
                   <ArticleCard key={result.id} article={result} showScores onOpenBrief={setBriefArticle} />
                 ))}
@@ -398,8 +398,8 @@ export default function ExplorePage() {
           ) : null}
         </div>
       ) : (
-        <div className="card p-6 sm:p-8">
-          <h2 className="flex items-center gap-2 text-base font-semibold text-slate-900 dark:text-white">
+        <div className="card border-t border-rule p-6 dark:border-t-bbc-red sm:p-8">
+          <h2 className="flex items-center gap-2 text-[22px] font-semibold text-slate-900 dark:text-white">
             <Sparkles className="h-4 w-4 text-accent-600 dark:text-accent-400" /> How semantic search works here
           </h2>
           <div className="mt-4 grid gap-5 md:grid-cols-3">
@@ -424,7 +424,7 @@ export default function ExplorePage() {
               </p>
             </div>
           </div>
-          <div className="mt-6 border-t border-slate-200 pt-5 dark:border-ink-700">
+          <div className="mt-6 border-t border-slate-200 pt-5 dark:border-white/10">
             <p className="section-title mb-3">Popular searches</p>
             <div className="flex flex-wrap gap-2">
               {EXAMPLE_QUERIES.map((example) => (
@@ -432,7 +432,7 @@ export default function ExplorePage() {
                   key={example}
                   type="button"
                   onClick={() => runSearch(example)}
-                  className="chip border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-700 transition-colors hover:border-accent-400 hover:text-accent-700 dark:border-ink-600 dark:bg-ink-850 dark:text-slate-200 dark:hover:border-accent-500 dark:hover:text-accent-300"
+                  className="chip border border-rule bg-white/70 px-3 py-1.5 text-sm font-medium normal-case text-ink-700 transition-colors hover:border-bbc-red hover:text-bbc-red dark:border-white/15 dark:bg-white/5 dark:text-slate-200 dark:hover:border-red-400 dark:hover:text-red-300"
                 >
                   <Search className="h-3.5 w-3.5" /> {example}
                 </button>

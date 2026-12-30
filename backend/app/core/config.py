@@ -47,19 +47,27 @@ class Settings(BaseSettings):
     max_articles_per_feed: int = 50
     collection_max_workers: int = 6
 
+    # On-demand refresh triggered when the web app is opened or reloaded.
+    # A full sweep takes minutes (feeds, enrichment, embeddings, clustering), so
+    # the cooldown keeps reloads from running that pipeline back-to-back while
+    # the scheduled 30-minute collection still keeps coverage current.
+    refresh_cooldown_seconds: int = 900
+
     # Public article-page content enrichment. Fetches only pages linked from
     # collected feeds, respects robots.txt, rate-limits per publisher, never
     # bypasses paywalls/logins, and degrades gracefully to the RSS summary.
     content_enrichment_enabled: bool = True
-    content_max_articles_per_run: int = 160
+    content_max_articles_per_run: int = 240
     content_max_age_hours: int = 168
     content_retry_failed_hours: int = 12
     content_timeout_seconds: float = 20.0
     content_request_delay_seconds: float = 0.8
     content_max_workers: int = 8
-    content_max_chars: int = 16000
+    # Longer public article bodies are stored for richer embeddings and AI
+    # grounding. The API still returns only a bounded attributed preview.
+    content_max_chars: int = 60000
     content_min_chars: int = 250
-    content_max_response_bytes: int = 8_000_000
+    content_max_response_bytes: int = 12_000_000
 
     # Live global web news search (public RSS search feeds: Bing News + Google News).
     live_search_enabled: bool = True
@@ -94,6 +102,18 @@ class Settings(BaseSettings):
     ai_model: str = "gpt-4o-mini"
     ai_base_url: str = "https://api.openai.com/v1"
     ai_timeout_seconds: float = 30.0
+
+    # AI-assisted news search: OpenRouter's "web" plugin gives the configured
+    # model live internet search results and URL citations. This is separate
+    # from the archive-grounded summaries above. For non-native models such as
+    # Nemotron, OpenRouter powers the web plugin with Exa and bills the search
+    # to OpenRouter credits even when the model slug ends in ":free".
+    ai_news_web_search_enabled: bool = True
+    ai_news_default_max_results: int = 8
+    ai_news_max_results: int = 10
+    ai_news_max_tokens: int = 1800
+    ai_news_timeout_seconds: float = 120.0
+    ai_news_cache_ttl_seconds: int = 300
 
     @property
     def cors_origin_list(self) -> list[str]:

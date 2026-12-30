@@ -21,7 +21,7 @@ export default function Pagination({ page, pages, onChange, className = '' }) {
     <nav className={`flex flex-wrap items-center justify-center gap-1.5 ${className}`} aria-label="Pagination">
       <button
         type="button"
-        className="btn-secondary px-2.5"
+        className="btn-secondary px-3"
         disabled={page <= 1}
         onClick={() => onChange(page - 1)}
         aria-label="Previous page"
@@ -37,23 +37,23 @@ export default function Pagination({ page, pages, onChange, className = '' }) {
             onClick={() => onChange(item)}
             aria-current={item === page ? 'page' : undefined}
             aria-label={`Page ${item}`}
-            className={`h-9 min-w-9 rounded-lg px-2 text-sm font-medium transition-colors ${
+            className={`h-9 min-w-9 rounded-full px-3 font-display text-sm font-semibold tabular-nums transition-colors ${
               item === page
-                ? 'bg-accent-600 text-white'
-                : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-ink-600 dark:bg-ink-850 dark:text-slate-300 dark:hover:bg-ink-800'
+                ? 'bg-bbc-red text-white shadow-sm'
+                : 'border border-white/60 bg-white/60 text-ink-muted backdrop-blur-md hover:bg-white hover:text-bbc-red dark:border-white/10 dark:bg-white/5 dark:text-slate-300 dark:hover:bg-white/10 dark:hover:text-white'
             }`}
           >
             {item}
           </button>
         ) : (
-          <span key={item} className="px-1 text-sm text-slate-400">
+          <span key={item} className="px-1 text-sm text-ink-400 dark:text-slate-500">
             …
           </span>
         ),
       )}
       <button
         type="button"
-        className="btn-secondary px-2.5"
+        className="btn-secondary px-3"
         disabled={page >= pages}
         onClick={() => onChange(page + 1)}
         aria-label="Next page"

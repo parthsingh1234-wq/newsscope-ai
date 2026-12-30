@@ -101,6 +101,38 @@ describe('api client requests', () => {
     expect(calls[1].timeout).toBe(300000);
   });
 
+  it('triggers the feed refresh with POST and polls its status with GET', async () => {
+    await api.refreshFeed();
+    expect(calls[0].url).toBe('/feed/refresh');
+    expect(calls[0].method).toBe('post');
+
+    await api.getRefreshStatus();
+    expect(calls[1].url).toBe('/feed/refresh/status');
+    expect(calls[1].method).toBe('get');
+  });
+
+  it('calls the AI news endpoints and never retries the paid web-search POST', async () => {
+    await api.aiNewsStatus();
+    expect(calls[0].url).toBe('/ai/news/status');
+    expect(calls[0].method).toBe('get');
+
+    await api.aiNewsSearch({ query: 'defence news', max_results: 8 });
+    expect(calls[1].url).toBe('/ai/news/search');
+    expect(calls[1].method).toBe('post');
+    expect(calls[1].data).toBe(JSON.stringify({ query: 'defence news', max_results: 8 }));
+    expect(calls[1].timeout).toBe(150000);
+
+    http.defaults.adapter = async (config) => {
+      calls.push(config);
+      const error = new Error('Network Error');
+      error.code = 'ERR_NETWORK';
+      throw error;
+    };
+    await expect(api.aiNewsSearch({ query: 'elections' })).rejects.toMatchObject({ code: 'NETWORK_ERROR' });
+    // One successful call above plus one failed attempt — no automatic retry that could bill twice.
+    expect(calls.filter((call) => call.url === '/ai/news/search')).toHaveLength(2);
+  });
+
   it('surfaces backend error details without retrying 4xx responses', async () => {
     http.defaults.adapter = async (config) => {
       calls.push(config);
@@ -142,6 +174,29 @@ describe('api client requests', () => {
     };
     await expect(api.health()).rejects.toMatchObject({ code: 'NETWORK_ERROR' });
     expect(calls).toHaveLength(1);
+  });
+
+  it('gives dashboard reads cold-start-friendly timeouts and retries gateway startup errors', async () => {
+    vi.useFakeTimers();
+    await api.getAnalytics();
+    expect(calls[0].timeout).toBe(90000);
+    await api.getTrending({ limit: 7 });
+    expect(calls[1].timeout).toBe(90000);
+    await api.listArticles({ page: 1 });
+    expect(calls[2].timeout).toBe(60000);
+
+    calls = [];
+    let attempt = 0;
+    http.defaults.adapter = async (config) => {
+      calls.push(config);
+      attempt += 1;
+      if (attempt <= 2) throw httpError(config, 503, { detail: 'Service is starting' });
+      return okResponse(config, { total_articles: 5 });
+    };
+    const pending = api.getAnalytics();
+    await vi.advanceTimersByTimeAsync(7000);
+    await expect(pending).resolves.toEqual({ total_articles: 5 });
+    expect(calls).toHaveLength(3);
   });
 
   it('does not retry POST requests such as admin actions', async () => {

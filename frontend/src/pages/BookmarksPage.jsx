@@ -28,12 +28,12 @@ export default function BookmarksPage() {
       />
 
       {!token && !initializing ? (
-        <div className="card mx-auto max-w-xl p-6 text-center sm:p-8">
-          <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-accent-500/10 text-accent-700 dark:text-accent-300">
-            <Bookmark className="h-6 w-6" />
+        <div className="card mx-auto max-w-xl border-t-2 border-t-bbc-red p-6 text-center sm:p-8">
+          <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-bbc-red-tint text-bbc-red dark:bg-red-500/10 dark:text-red-300">
+            <Bookmark className="h-6 w-6" aria-hidden="true" />
           </span>
-          <h2 className="mt-4 text-lg font-semibold text-slate-900 dark:text-white">Sign in to see your bookmarks</h2>
-          <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+          <h2 className="mt-4 text-[24px] font-bold leading-snug text-slate-900 dark:text-white">Sign in to see your bookmarks</h2>
+          <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-ink-600 dark:text-slate-300">
             Bookmarking needs a free account so your saved articles follow you between devices. Sign in, or create an account in a few
             seconds — only an email and password are required.
           </p>
@@ -45,12 +45,12 @@ export default function BookmarksPage() {
               <UserPlus className="h-4 w-4" /> Create account
             </button>
           </div>
-          <p className="mt-4 text-xs text-slate-500 dark:text-slate-400">
-            Prefer to browse first? <Link to="/explore" className="font-medium text-accent-700 hover:underline dark:text-accent-300">Explore news</Link>
+          <p className="mt-4 text-xs text-ink-500 dark:text-slate-400">
+            Prefer to browse first? <Link to="/explore" className="font-semibold text-accent-700 hover:underline dark:text-accent-300">Explore news</Link>
           </p>
         </div>
       ) : initializing ? (
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid gap-x-6 gap-y-8 md:grid-cols-2">
           {Array.from({ length: 4 }).map((_, index) => (
             <ArticleCardSkeleton key={index} />
           ))}
@@ -62,14 +62,14 @@ export default function BookmarksPage() {
           title="Could not load bookmarks"
         />
       ) : bookmarks.loading && !bookmarks.data ? (
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid gap-x-6 gap-y-8 md:grid-cols-2">
           {Array.from({ length: 4 }).map((_, index) => (
             <ArticleCardSkeleton key={index} />
           ))}
         </div>
       ) : rows.length ? (
         <>
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-2 text-sm text-slate-600 dark:text-slate-300">
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-2 border-b border-rule pb-3 text-sm text-slate-600 dark:border-white/10 dark:text-slate-300">
             <p>
               <strong className="font-semibold text-slate-900 dark:text-white">{rows.length}</strong> saved article
               {rows.length === 1 ? '' : 's'} for <span className="font-medium">{user?.email}</span>
@@ -78,7 +78,7 @@ export default function BookmarksPage() {
               Refresh
             </button>
           </div>
-          <div className={`grid gap-4 md:grid-cols-2 ${bookmarks.loading ? 'opacity-60 transition-opacity' : ''}`}>
+          <div className={`grid gap-x-6 gap-y-8 md:grid-cols-2 ${bookmarks.loading ? 'opacity-60 transition-opacity' : ''}`}>
             {rows.map((row) => (
               <div key={row.id} className="flex flex-col">
                 <ArticleCard article={row.article} onOpenBrief={setBriefArticle} />

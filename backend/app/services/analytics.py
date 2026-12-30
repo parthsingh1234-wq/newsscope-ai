@@ -98,19 +98,25 @@ def get_analytics(session: Session) -> AnalyticsResponse:
         day = (now - timedelta(days=offset)).strftime("%Y-%m-%d")
         timeline.append({"date": day, "count": counts.get(day, 0)})
 
-    recent_articles = list(
-        session.scalars(
-            select(Article).order_by(Article.published_at.desc()).limit(150)
+    # Only transfer the slices used for entity extraction; selecting full Article
+    # objects pulled every stored article body again and made /analytics slow
+    # against a remote database.
+    recent_rows = session.execute(
+        select(
+            Article.title,
+            func.substr(Article.summary, 1, 800),
+            func.substr(Article.content, 1, 1600),
         )
-    )
+        .where(Article.duplicate_of_id.is_(None))
+        .order_by(Article.published_at.desc())
+        .limit(150)
+    ).all()
     extractor = get_entity_extractor()
     entity_counter: Counter[str] = Counter()
-    for article in recent_articles:
-        if article.duplicate_of_id is not None:
-            continue
+    for title, summary, content in recent_rows:
         text = (
-            f"{article.title}. {strip_html(article.summary or '')[:400]}. "
-            f"{strip_html(article.content or '')[:800]}"
+            f"{title}. {strip_html(summary or '')[:400]}. "
+            f"{strip_html(content or '')[:800]}"
         )
         for entity in set(extractor.extract(text, limit=8)):
             entity_counter[entity] += 1

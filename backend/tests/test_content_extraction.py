@@ -358,7 +358,7 @@ def test_enrich_articles_stores_capped_text_status_and_respects_retry_cooldown(d
     assert good.content_fetched_at is not None and good.content_error is None
     assert good.has_extracted_content is True
     assert good.content_word_count > 50
-    assert good.content_excerpt and len(good.content_excerpt) <= 900
+    assert good.content_excerpt and len(good.content_excerpt) <= 4000
     assert blocked.content is None
     assert blocked.content_status == "robots_blocked"
     assert "robots" in (blocked.content_error or "").lower()
@@ -405,7 +405,7 @@ def test_enrich_articles_respects_age_limit_source_filter_and_caps_output(db, se
     assert fake.calls == [recent.url]
 
     db.refresh(recent)
-    assert recent.content and len(recent.content) <= 16000
+    assert recent.content and len(recent.content) <= 60000
 
     # Backfill without age restriction still excludes other sources when filtered.
     result2 = enrich_articles(db, source_ids=[cnn.id], limit=10, max_age_hours=0, extractor=fake)

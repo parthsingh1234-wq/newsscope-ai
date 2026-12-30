@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { DATA_REFRESHED_EVENT } from '../utils/events.js';
 
 /**
  * Small data-fetching hook with loading/error states and manual refetch.
- * `fetcher` is called on mount and whenever `deps` change or refetch() is invoked.
+ * `fetcher` is called on mount, whenever `deps` change, when refetch() is
+ * invoked, and when a background feed refresh finishes.
  */
 export function useApi(fetcher, deps = [], { immediate = true } = {}) {
   const [data, setData] = useState(null);
@@ -11,6 +13,12 @@ export function useApi(fetcher, deps = [], { immediate = true } = {}) {
   const [nonce, setNonce] = useState(0);
   const fetcherRef = useRef(fetcher);
   fetcherRef.current = fetcher;
+
+  useEffect(() => {
+    const onRefreshed = () => setNonce((n) => n + 1);
+    window.addEventListener(DATA_REFRESHED_EVENT, onRefreshed);
+    return () => window.removeEventListener(DATA_REFRESHED_EVENT, onRefreshed);
+  }, []);
 
   useEffect(() => {
     if (!immediate) {

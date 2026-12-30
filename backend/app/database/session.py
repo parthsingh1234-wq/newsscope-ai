@@ -27,7 +27,9 @@ def build_engine(url: str | None = None) -> Engine:
     settings = get_settings()
     db_url = normalize_database_url(url or settings.database_url)
     if db_url.startswith("sqlite"):
-        connect_args = {"check_same_thread": False}
+        # Wait for in-flight writes (for example a background refresh sweep)
+        # instead of failing dashboard reads with "database is locked".
+        connect_args = {"check_same_thread": False, "timeout": 30}
         engine = create_engine(db_url, connect_args=connect_args, future=True)
     else:
         connect_args = {}

@@ -62,7 +62,7 @@ class ArticleOut(BaseModel):
     id: int
     title: str
     summary: str | None = None
-    # Short attributed preview of stored article text (never the full body).
+    # Bounded attributed preview of stored article text (never the full body).
     content_excerpt: str | None = None
     # "extracted" (public article page), "feed_content" (publisher RSS body) or
     # an honest failure status when page extraction was attempted.
@@ -352,3 +352,60 @@ class SearchMode(str):
 
 
 SearchModeLiteral = Literal["hybrid", "keyword", "semantic"]
+
+
+# ---- AI-assisted live web news search ----
+
+
+class AINewsSearchRequest(BaseModel):
+    query: str = Field(min_length=2, max_length=300)
+    max_results: int | None = Field(
+        default=None,
+        ge=3,
+        le=10,
+        description="How many live web results to give the model (3-10). Uses the server default when omitted.",
+    )
+
+    @field_validator("query")
+    @classmethod
+    def clean_query(cls, value: str) -> str:
+        cleaned = " ".join((value or "").split())
+        if len(cleaned) < 2:
+            raise ValueError("Enter a search query with at least 2 characters.")
+        return cleaned
+
+
+class AINewsWebSource(BaseModel):
+    title: str
+    url: str
+    domain: str
+    snippet: str | None = None
+
+
+class AINewsSearchResponse(BaseModel):
+    query: str
+    answer: str
+    generated_by: str
+    provider: str
+    model: str
+    web_access: bool = True
+    web_search_engine: str
+    max_results: int
+    sources: list[AINewsWebSource] = Field(default_factory=list)
+    caveats: str
+    cached: bool = False
+    took_ms: float
+    searched_at: datetime
+
+
+class AINewsStatusResponse(BaseModel):
+    available: bool
+    provider: str
+    model: str | None = None
+    web_access: bool = False
+    web_access_supported: bool = False
+    web_search_engine: str
+    reason: str | None = None
+    default_max_results: int
+    max_results: int
+    cache_ttl_seconds: int

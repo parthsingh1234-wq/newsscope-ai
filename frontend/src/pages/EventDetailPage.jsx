@@ -21,15 +21,15 @@ import ErrorState from '../components/ErrorState.jsx';
 import EmptyState from '../components/EmptyState.jsx';
 import { CategoryBadge } from '../components/Badges.jsx';
 import { LoadingBlock } from '../components/Loading.jsx';
-import { formatDateTime, formatNumber, formatRelativeTime } from '../utils/format.js';
+import { formatDateTime, formatModelName, formatNumber, formatRelativeTime } from '../utils/format.js';
 
 function MetaItem({ icon: Icon, label, value }) {
   return (
     <div className="flex items-start gap-2.5">
       <Icon className="mt-0.5 h-4 w-4 shrink-0 text-accent-600 dark:text-accent-400" aria-hidden="true" />
       <div>
-        <dt className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">{label}</dt>
-        <dd className="mt-0.5 text-sm font-medium text-slate-900 dark:text-white">{value}</dd>
+        <dt className="text-[10px] font-bold uppercase tracking-[0.06em] text-slate-500 dark:text-slate-400">{label}</dt>
+        <dd className="mt-1 font-serif text-[17px] font-semibold leading-snug text-slate-900 dark:text-white">{value}</dd>
       </div>
     </div>
   );
@@ -68,7 +68,7 @@ export default function EventDetailPage() {
   if (event.loading && !event.data) {
     return (
       <div>
-        <div className="mb-5 h-5 w-32 animate-pulse rounded bg-slate-200 dark:bg-ink-800" />
+        <div className="mb-5 h-5 w-32 animate-pulse rounded bg-slate-200 dark:bg-white/10" />
         <div className="card mb-5 space-y-3 p-6">
           <div className="h-5 w-24 animate-pulse rounded-full bg-slate-200 dark:bg-ink-700" />
           <div className="h-8 w-4/5 animate-pulse rounded bg-slate-200 dark:bg-ink-700" />
@@ -112,25 +112,23 @@ export default function EventDetailPage() {
       </div>
 
       {/* Event header */}
-      <section className="card mb-5 overflow-hidden">
-        <div className="border-b border-slate-200 bg-gradient-to-br from-accent-50 via-white to-white p-6 dark:border-ink-700 dark:from-accent-500/10 dark:via-ink-900 dark:to-ink-900">
-          <div className="flex flex-wrap items-center gap-2">
+      <section className="card mb-8 overflow-hidden border-t-2 border-t-bbc-red">
+        <div className="border-b border-rule p-6 dark:border-white/10">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <span className="story-kicker">Event cluster #{e.id}</span>
             <CategoryBadge category={e.category} />
-            <span className="chip bg-slate-100 text-slate-600 dark:bg-ink-800 dark:text-slate-300">
-              <Layers className="h-3 w-3" /> Event cluster #{e.id}
-            </span>
-            <span className="text-xs text-slate-500 dark:text-slate-400" title={formatDateTime(e.last_updated_at)}>
+            <span className="ml-auto font-mono text-[11px] text-slate-500 dark:text-slate-400" title={formatDateTime(e.last_updated_at)}>
               Updated {formatRelativeTime(e.last_updated_at)}
             </span>
           </div>
-          <h1 className="mt-3 max-w-4xl font-serif text-2xl font-bold leading-tight tracking-tight text-slate-900 dark:text-white sm:text-[2rem]">
+          <h1 className="mt-3 max-w-4xl text-[28px] font-bold leading-[1.12] tracking-[-0.012em] text-slate-900 dark:text-white sm:text-[36px]">
             {e.title}
           </h1>
           {e.description ? (
-            <p className="mt-2 max-w-3xl text-sm leading-relaxed text-slate-600 dark:text-slate-300">{e.description}</p>
+            <p className="mt-3 max-w-3xl font-serif text-[16px] leading-[1.55] text-slate-600 dark:text-slate-300">{e.description}</p>
           ) : null}
         </div>
-        <dl className="grid grid-cols-2 gap-4 p-5 sm:grid-cols-4">
+        <dl className="grid grid-cols-2 gap-5 p-5 sm:grid-cols-4">
           <MetaItem icon={Newspaper} label="Reports" value={formatNumber(e.article_count)} />
           <MetaItem icon={Tag} label="Publishers" value={formatNumber(e.publisher_count)} />
           <MetaItem
@@ -142,23 +140,23 @@ export default function EventDetailPage() {
         </dl>
       </section>
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_1.05fr] xl:grid-cols-[0.95fr_1.05fr]">
+      <div className="grid gap-x-10 gap-y-8 lg:grid-cols-[1fr_1.05fr] xl:grid-cols-[0.95fr_1.05fr]">
         {/* Left: AI synthesis */}
-        <div className="space-y-5">
-          <section className="card p-5 sm:p-6">
-            <div className="mb-4 flex items-center justify-between gap-2">
-              <h2 className="flex items-center gap-2 text-base font-semibold text-slate-900 dark:text-white">
-                <Sparkles className="h-4 w-4 text-accent-600 dark:text-accent-400" /> AI event synthesis
+        <div className="space-y-8">
+          <section className="card border-t border-rule p-5 dark:border-t-bbc-red sm:p-6">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+              <h2 className="flex shrink-0 items-center gap-2 whitespace-nowrap text-[22px] font-semibold leading-tight text-slate-900 dark:text-white">
+                <Sparkles className="h-4 w-4 text-accent-600 dark:text-accent-400" aria-hidden="true" /> AI event synthesis
               </h2>
               <div className="flex flex-wrap items-center justify-end gap-2">
                 {summary?.sources?.length ? (
-                  <span className="chip bg-slate-100 text-[10px] text-slate-500 dark:bg-ink-800 dark:text-slate-400">
+                  <span className="chip border border-rule bg-white/55 text-[10px] font-medium normal-case text-ink-500 dark:border-white/15 dark:text-slate-400">
                     {summary.full_text_sources || 0}/{summary.sources.length} reports with full article text
                   </span>
                 ) : null}
                 {summary?.generated_by ? (
-                  <span className="chip bg-slate-100 font-mono text-[10px] text-slate-500 dark:bg-ink-800 dark:text-slate-400">
-                    {summary.generated_by}
+                  <span className="chip border border-rule bg-white/55 text-[10px] font-medium normal-case text-ink-500 dark:border-white/15 dark:text-slate-400">
+                    {formatModelName(summary.generated_by)}
                   </span>
                 ) : null}
               </div>
@@ -168,10 +166,10 @@ export default function EventDetailPage() {
               <LoadingBlock lines={5} />
             ) : summary ? (
               <>
-                <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50/70 p-4 dark:border-ink-700 dark:bg-ink-850/60">
-                  <p className="whitespace-pre-line text-sm leading-relaxed text-slate-700 dark:text-slate-200">{summary.overview}</p>
+                <div className="mt-4 border border-rule border-l-4 border-l-bbc-red bg-white/55 p-4 dark:border-white/10 dark:border-l-bbc-red dark:bg-white/5">
+                  <p className="whitespace-pre-line font-serif text-[16px] leading-[1.65] text-slate-800 dark:text-slate-200">{summary.overview}</p>
                   {summary.sources?.length ? (
-                    <p className="mt-3 border-t border-slate-200 pt-3 text-[11px] leading-relaxed text-slate-500 dark:border-ink-700 dark:text-slate-400">
+                    <p className="mt-3 border-t border-slate-200 pt-3 text-[11px] leading-relaxed text-slate-500 dark:border-white/10 dark:text-slate-400">
                       Grounded in {summary.sources.length} collected report{summary.sources.length === 1 ? '' : 's'} —{' '}
                       {summary.full_text_sources
                         ? `${summary.full_text_sources} include full article text (extracted publicly or supplied in the publisher's RSS feed); the rest use publisher-provided summaries and headlines.`
@@ -183,10 +181,10 @@ export default function EventDetailPage() {
                 {summary.key_developments?.length ? (
                   <div className="mt-5">
                     <p className="section-title mb-3">Key developments</p>
-                    <ol className="relative space-y-4 border-l border-slate-200 pl-5 dark:border-ink-700">
+                    <ol className="relative space-y-4 border-l border-slate-200 pl-5 dark:border-white/10">
                       {summary.key_developments.map((item, index) => (
                         <li key={`${item.article_id}-${index}`} className="relative">
-                          <span className="absolute -left-[27px] top-1 flex h-3.5 w-3.5 items-center justify-center rounded-full border-2 border-white bg-accent-500 dark:border-ink-900" />
+                          <span className="absolute -left-[27px] top-1 flex h-3.5 w-3.5 items-center justify-center rounded-full border-2 border-white bg-accent-500 dark:border-white/60" />
                           <p className="text-sm leading-relaxed text-slate-700 dark:text-slate-200">{item.text}</p>
                           <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
                             <span className="font-semibold text-slate-700 dark:text-slate-300">{item.publisher}</span>
@@ -214,7 +212,7 @@ export default function EventDetailPage() {
                         <Link
                           key={entity}
                           to={`/explore?q=${encodeURIComponent(entity)}`}
-                          className="chip border border-slate-200 bg-white text-slate-700 transition-colors hover:border-accent-400 hover:text-accent-700 dark:border-ink-600 dark:bg-ink-850 dark:text-slate-200 dark:hover:border-accent-500 dark:hover:text-accent-300"
+                          className="chip border border-rule bg-white/70 font-medium normal-case text-slate-700 transition-colors hover:border-bbc-red hover:text-accent-700 dark:border-white/15 dark:bg-white/5 dark:text-slate-200 dark:hover:border-red-400 dark:hover:text-accent-300"
                         >
                           {entity}
                         </Link>
@@ -223,7 +221,7 @@ export default function EventDetailPage() {
                   </div>
                 ) : null}
 
-                <div className="mt-5 flex items-start gap-2 rounded-lg bg-slate-50 px-3 py-2.5 text-xs leading-relaxed text-slate-500 dark:bg-ink-850/70 dark:text-slate-400">
+                <div className="mt-5 flex items-start gap-2 border-t border-rule pt-3 text-xs leading-relaxed text-slate-500 dark:border-white/10 dark:text-slate-400">
                   <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                   <p>{summary.caveats}</p>
                 </div>
@@ -234,9 +232,9 @@ export default function EventDetailPage() {
           </section>
 
           {uniqueSources.length ? (
-            <section className="card p-5">
-              <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white">
-                <BrainCircuit className="h-4 w-4 text-accent-600 dark:text-accent-400" /> Publishers covering this event
+            <section className="card border-t border-rule p-5 dark:border-t-bbc-red">
+              <h2 className="mb-3 flex items-center gap-2 text-[19px] font-semibold leading-tight text-slate-900 dark:text-white">
+                <BrainCircuit className="h-4 w-4 text-accent-600 dark:text-accent-400" aria-hidden="true" /> Publishers covering this event
               </h2>
               <ul className="space-y-2.5">
                 {uniqueSources.map((source) => {
@@ -271,9 +269,10 @@ export default function EventDetailPage() {
 
         {/* Right: reports */}
         <div>
-          <div className="mb-4 flex items-end justify-between gap-3">
+          <div className="mb-5 flex items-end justify-between gap-3 border-t border-rule pt-3 dark:border-t-bbc-red">
             <div>
-              <h2 className="text-base font-semibold text-slate-900 dark:text-white">
+              <p className="story-kicker">From every newsroom</p>
+              <h2 className="mt-1 text-[24px] font-bold leading-tight text-slate-900 dark:text-white">
                 Reports in this cluster ({e.articles.length})
               </h2>
               <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">

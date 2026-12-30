@@ -11,9 +11,9 @@ const ICONS = {
 };
 
 const STYLES = {
-  success: 'border-emerald-500/40 text-emerald-700 dark:text-emerald-300',
-  error: 'border-red-500/40 text-red-700 dark:text-red-300',
-  info: 'border-accent-500/40 text-accent-700 dark:text-accent-300',
+  success: 'border-l-emerald-600 text-emerald-800 dark:text-emerald-300',
+  error: 'border-l-bbc-red text-bbc-red dark:text-red-300',
+  info: 'border-l-ink-900 text-ink-800 dark:border-l-slate-200 dark:text-slate-100',
 };
 
 export function ToastProvider({ children }) {
@@ -48,15 +48,17 @@ export function ToastProvider({ children }) {
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: 8, scale: 0.98 }}
                 transition={{ duration: 0.18 }}
-                className={`pointer-events-auto flex items-start gap-2.5 rounded-lg border bg-white p-3 text-sm shadow-lg dark:bg-ink-850 ${STYLES[toast.type] || STYLES.info}`}
+                className={`pointer-events-auto flex items-start gap-2.5 rounded-xl border border-l-4 border-rule bg-white/70 p-3 text-sm shadow-overlay dark:border-white/15 dark:bg-white/5 ${
+                  STYLES[toast.type] || STYLES.info
+                }`}
                 role="status"
               >
                 <Icon className="mt-0.5 h-4 w-4 shrink-0" />
-                <p className="flex-1 leading-snug text-slate-700 dark:text-slate-200">{toast.message}</p>
+                <p className="flex-1 leading-snug text-ink-800 dark:text-slate-200">{toast.message}</p>
                 <button
                   type="button"
                   onClick={() => remove(toast.id)}
-                  className="rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-ink-700"
+                  className="rounded-sm p-0.5 text-ink-400 hover:bg-white/55 hover:text-ink-800 dark:hover:bg-white/15 dark:hover:text-white"
                   aria-label="Dismiss notification"
                 >
                   <X className="h-3.5 w-3.5" />

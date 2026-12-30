@@ -25,11 +25,11 @@ from app.services.ai_provider import AIProviderError, ai_is_configured, generate
 logger = logging.getLogger(__name__)
 
 MIN_FULL_TEXT_CHARS = 200
-EVENT_SOURCE_MAX_CHARS = 2200
-EVENT_TOTAL_MAX_CHARS = 24000
-ARTICLE_CONTEXT_MAX_CHARS = 7000
-EVENT_MAX_TOKENS = 1200
-ARTICLE_MAX_TOKENS = 900
+EVENT_SOURCE_MAX_CHARS = 4000
+EVENT_TOTAL_MAX_CHARS = 40000
+ARTICLE_CONTEXT_MAX_CHARS = 14000
+EVENT_MAX_TOKENS = 2600
+ARTICLE_MAX_TOKENS = 1800
 
 SUMMARY_CAVEAT = (
     "Automatically generated from collected headlines, publisher-provided summaries "
@@ -68,7 +68,7 @@ SYSTEM_PROMPT = EVENT_SYSTEM_PROMPT
 # regenerated on every page view. Keys include source text (including extracted
 # article text) and provider/model config, so new content or config invalidates
 # them. Disabled under pytest so tests exercise the live code path.
-_CACHE_SCHEMA_VERSION = "v5"
+_CACHE_SCHEMA_VERSION = "v7"
 _CACHE_MAX_ENTRIES = 128
 _AI_CACHE_TTL_SECONDS = 3600.0
 _AI_FAILURE_CACHE_TTL_SECONDS = 120.0
@@ -127,7 +127,7 @@ def _event_cache_key(event: Event, articles: list[Article], settings: Settings) 
             (
                 f"|{article.id}|{article.source.name}|{format_dt(article.published_at)}|"
                 f"{article.title}|{clean_summary(article.summary, 400)}|"
-                f"{clean_summary(article.content, 4000)}"
+                f"{clean_summary(article.content, 8000)}"
             ).encode("utf-8")
         )
     return digest.hexdigest()
@@ -139,8 +139,8 @@ def _article_cache_key(article: Article, settings: Settings) -> str:
     digest.update(
         (
             f"|article:{article.id}|{format_dt(article.published_at)}|{article.title}|"
-            f"{clean_summary(article.summary, 1200)}|"
-            f"{clean_summary(article.content, 8000)}"
+            f"{clean_summary(article.summary, 2000)}|"
+            f"{clean_summary(article.content, 14000)}"
         ).encode("utf-8")
     )
     return digest.hexdigest()
@@ -169,7 +169,7 @@ def article_material(article: Article, max_chars: int = ARTICLE_CONTEXT_MAX_CHAR
         content = clean_summary(article.content, max_chars=max_chars)
         if content:
             return content, "extracted_article_text"
-    summary = clean_summary(article.summary or "", max_chars=min(max_chars, 1600))
+    summary = clean_summary(article.summary or "", max_chars=min(max_chars, 2600))
     if summary:
         return summary, "publisher_summary"
     return "", "headline_only"
@@ -183,7 +183,7 @@ def _basis_label(basis: str) -> str:
     return "headline only"
 
 
-def local_article_summary(article: Article, max_sentences: int = 2, max_chars: int = 360) -> str:
+def local_article_summary(article: Article, max_sentences: int = 5, max_chars: int = 1000) -> str:
     source_text = article.content if has_full_text(article) else article.summary
     sentences = split_sentences(source_text)
     if sentences:
@@ -193,7 +193,7 @@ def local_article_summary(article: Article, max_sentences: int = 2, max_chars: i
     return snippet or article.title
 
 
-def _representative_text(article: Article, max_chars: int = 280) -> str:
+def _representative_text(article: Article, max_chars: int = 420) -> str:
     """Pick one grounded sentence for a local key development, preferring full text."""
     if has_full_text(article):
         for sentence in split_sentences(article.content)[:8]:
@@ -223,13 +223,16 @@ def summarize_article_ai(article: Article) -> tuple[str, str]:
         f"Published: {format_dt(article.published_at)}\n"
         f"Source material type: {_basis_label(basis)}\n"
         f"Source material: {material}\n\n"
-        "Using ONLY the source material above, write a plain-text brief with these "
+        "Using ONLY the source material above, write a detailed plain-text news brief with these "
         "exact labeled sections:\n"
-        "WHAT HAPPENED: 2-3 sentences on the core development.\n"
-        "WHY IT MATTERS: 1-2 sentences on context or consequences stated in the material. "
+        "BOTTOM LINE: 1-2 sentences giving the single most important takeaway.\n"
+        "WHAT HAPPENED: 4-6 sentences on the core development, key figures and named actors.\n"
+        "KEY DETAILS: 2-4 sentences with the most important figures, dates, places, documents or "
+        "terms stated in the material.\n"
+        "WHY IT MATTERS: 2-4 sentences on context, consequences or reactions stated in the material. "
         "If the material does not explain broader significance, say that plainly.\n"
-        "WHAT REMAINS UNCLEAR: 1 sentence on what the material does not confirm or leaves open.\n"
-        "Keep the whole brief under 140 words. Do not add facts or a separate sources list."
+        "WHAT REMAINS UNCLEAR: 1-2 sentences on what the material does not confirm or leaves open.\n"
+        "Use 300-400 words total. Do not add facts or a separate sources list."
     )
     try:
         text = generate_text(ARTICLE_SYSTEM_PROMPT, prompt, max_tokens=ARTICLE_MAX_TOKENS)
@@ -262,7 +265,7 @@ def local_event_summary(articles: list[Article]) -> tuple[str, list[KeyDevelopme
     extracted_count = sum(1 for a in articles if has_full_text(a))
 
     combined_text = " ".join(
-        f"{a.title} {strip_html(a.content or a.summary or '')[:1800]}" for a in ordered
+        f"{a.title} {strip_html(a.content or a.summary or '')[:3000]}" for a in ordered
     )
     entities = get_entity_extractor().extract(combined_text, limit=10)
 
@@ -274,7 +277,7 @@ def local_event_summary(articles: list[Article]) -> tuple[str, list[KeyDevelopme
     # Round-robin across publishers so coverage is balanced
     queues = list(by_publisher.values())
     idx = 0
-    while any(queues) and len(developments) < 6 and idx < 30:
+    while any(queues) and len(developments) < 8 and idx < 30:
         for queue in queues:
             if not queue:
                 continue
@@ -289,10 +292,10 @@ def local_event_summary(articles: list[Article]) -> tuple[str, list[KeyDevelopme
                     published_at=article.published_at,
                 )
             )
-            if len(developments) >= 6:
+            if len(developments) >= 8:
                 break
         idx += 1
-    developments = _dedupe_developments(developments)[:5]
+    developments = _dedupe_developments(developments)[:7]
 
     dates = (
         f"{format_dt(first)} to {format_dt(last)}"
@@ -367,14 +370,14 @@ def generate_event_summary(session: Session, event: Event, use_ai: bool = True) 
             + "\n".join(numbered)
             + "\n\nAnalyse how these publishers report the event. Write a balanced plain-text "
             "synthesis with these exact labeled sections:\n"
-            "WHAT HAPPENED: 2-3 sentences on the core development.\n"
-            "WHERE REPORTS AGREE: shared facts and figures, attributed with citations.\n"
-            "WHERE THEY DIFFER: compare the figures and wording of each publisher. If any "
+            "WHAT HAPPENED: 3-4 sentences on the core development.\n"
+            "WHERE REPORTS AGREE: 3-5 sentences on shared facts and figures, attributed with citations.\n"
+            "WHERE THEY DIFFER: 2-4 sentences comparing the figures and wording of each publisher. If any "
             "details conflict, list each publisher's figure with its citation instead of "
             "choosing one as confirmed. If the material shows no material disagreement, say so.\n"
-            "CONTEXT: background or consequences stated in the source material only.\n"
-            "WHAT REMAINS UNCLEAR: a one-line note on what is not confirmed.\n"
-            "Use 200-300 words total and include numbered citations like [1], [2] after every "
+            "CONTEXT: 2-4 sentences of background or consequences stated in the source material only.\n"
+            "WHAT REMAINS UNCLEAR: 1-2 sentences on what is not confirmed.\n"
+            "Use 450-600 words total and include numbered citations like [1], [2] after every "
             "factual sentence. Do not add a separate sources list."
         )
         try:

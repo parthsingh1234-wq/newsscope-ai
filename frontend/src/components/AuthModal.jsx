@@ -73,7 +73,7 @@ export default function AuthModal() {
     <AnimatePresence>
       {authModalOpen ? (
         <motion.div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-ink-950/65 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-sm"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
@@ -89,37 +89,41 @@ export default function AuthModal() {
             animate={{ y: 0, opacity: 1, scale: 1 }}
             exit={{ y: 12, opacity: 0, scale: 0.98 }}
             transition={{ duration: 0.18 }}
-            className="w-full max-w-md overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-ink-700 dark:bg-ink-900"
+            className="w-full max-w-md overflow-hidden rounded-3xl border border-white/60 border-t-white/90 bg-white/90 shadow-overlay backdrop-blur-2xl dark:border-white/10 dark:border-t-white/20 dark:bg-slate-900/90"
           >
-            <div className="relative border-b border-slate-200 bg-gradient-to-br from-ink-900 to-ink-800 px-6 py-6 text-white dark:border-ink-700">
+            <div className="relative px-6 pb-5 pt-6">
               <button
                 type="button"
                 onClick={closeAuthModal}
-                className="absolute right-3 top-3 rounded-lg p-1.5 text-slate-300 hover:bg-white/10 hover:text-white"
+                className="absolute right-4 top-4 inline-flex h-9 w-9 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-bbc-red-soft hover:text-bbc-red dark:text-slate-400 dark:hover:bg-white/10 dark:hover:text-white"
                 aria-label="Close"
               >
                 <X className="h-4 w-4" />
               </button>
-              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-accent-300">
-                <Radio className="h-4 w-4" /> NewsScope AI account
-              </div>
-              <h2 className="mt-2 text-xl font-bold">{mode === 'login' ? 'Sign in to sync bookmarks' : 'Create your free account'}</h2>
-              <p className="mt-1 text-sm text-slate-300">
+              <p className="flex items-center gap-2 font-display text-[11px] font-bold uppercase leading-none tracking-[0.08em] text-bbc-red dark:text-red-300">
+                <Radio className="h-3.5 w-3.5" /> NewsScope AI account
+              </p>
+              <h2 className="mt-3 font-display text-[26px] font-bold leading-[1.15] tracking-[-0.02em] text-ink dark:text-white">
+                {mode === 'login' ? 'Sign in to sync bookmarks' : 'Create your free account'}
+              </h2>
+              <p className="mt-2 text-sm leading-relaxed text-ink-muted dark:text-slate-300">
                 Bookmarks are private to your account. Reading and search stay open to everyone.
               </p>
             </div>
 
-            <form onSubmit={submit} className="space-y-4 px-6 py-5" noValidate>
-              <div className="flex rounded-lg bg-slate-100 p-1 dark:bg-ink-850">
+            <form onSubmit={submit} className="space-y-4 px-6 pb-6 pt-1" noValidate>
+              <div className="flex gap-2 rounded-full border border-rule bg-white/60 p-1 dark:border-white/10 dark:bg-white/5" role="tablist">
                 {['login', 'register'].map((option) => (
                   <button
                     key={option}
                     type="button"
+                    role="tab"
+                    aria-selected={mode === option}
                     onClick={() => switchMode(option)}
-                    className={`flex-1 rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
+                    className={`flex-1 rounded-full px-4 py-2 font-display text-sm font-semibold transition-colors ${
                       mode === option
-                        ? 'bg-white text-slate-900 shadow-sm dark:bg-ink-700 dark:text-white'
-                        : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
+                        ? 'bg-bbc-red text-white shadow-sm'
+                        : 'text-ink-muted hover:text-ink dark:text-slate-400 dark:hover:text-white'
                     }`}
                   >
                     {option === 'login' ? 'Sign in' : 'Create account'}
@@ -132,7 +136,7 @@ export default function AuthModal() {
                   Email
                 </label>
                 <div className="relative">
-                  <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                  <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-400" />
                   <input
                     id="auth-email"
                     type="email"
@@ -140,7 +144,7 @@ export default function AuthModal() {
                     required
                     value={email}
                     onChange={(event) => setEmail(event.target.value)}
-                    className="input pl-9"
+                    className="input pl-10"
                     placeholder="you@example.com"
                   />
                 </div>
@@ -151,7 +155,7 @@ export default function AuthModal() {
                   Password
                 </label>
                 <div className="relative">
-                  <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                  <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-400" />
                   <input
                     id="auth-password"
                     type="password"
@@ -160,7 +164,7 @@ export default function AuthModal() {
                     minLength={mode === 'register' ? 8 : 1}
                     value={password}
                     onChange={(event) => setPassword(event.target.value)}
-                    className="input pl-9"
+                    className="input pl-10"
                     placeholder={mode === 'register' ? 'At least 8 characters' : 'Your password'}
                   />
                 </div>
@@ -172,7 +176,7 @@ export default function AuthModal() {
                     Confirm password
                   </label>
                   <div className="relative">
-                    <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                    <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-400" />
                     <input
                       id="auth-confirm"
                       type="password"
@@ -180,7 +184,7 @@ export default function AuthModal() {
                       required
                       value={confirm}
                       onChange={(event) => setConfirm(event.target.value)}
-                      className="input pl-9"
+                      className="input pl-10"
                       placeholder="Repeat your password"
                     />
                   </div>
@@ -188,17 +192,17 @@ export default function AuthModal() {
               ) : null}
 
               {error ? (
-                <p className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-300" role="alert">
+                <p className="rounded-xl border border-bbc-red/20 bg-bbc-red-soft px-3.5 py-2.5 text-sm text-bbc-red dark:border-red-400/20 dark:bg-red-500/10 dark:text-red-300" role="alert">
                   {error}
                 </p>
               ) : null}
 
-              <button type="submit" disabled={busy} className="btn-primary w-full py-2.5">
+              <button type="submit" disabled={busy} className="btn-primary w-full py-3.5">
                 {busy ? <Spinner className="h-4 w-4" /> : null}
                 {mode === 'login' ? 'Sign in' : 'Create account'}
               </button>
 
-              <p className="text-center text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+              <p className="text-center text-xs leading-relaxed text-ink-muted dark:text-slate-400">
                 Accounts are stored in the NewsScope database with PBKDF2-hashed passwords. Free tier only — use a password you
                 don&apos;t reuse elsewhere.
               </p>

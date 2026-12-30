@@ -27,24 +27,24 @@ import { formatDateTime, formatNumber } from '../utils/format.js';
 
 function SectionCard({ icon: Icon, title, subtitle, count, children, tone = 'default' }) {
   const tones = {
-    default: 'border-slate-200 dark:border-ink-700',
+    default: 'border-slate-200 dark:border-white/10',
     green: 'border-emerald-500/30',
     violet: 'border-violet-500/30',
     amber: 'border-amber-500/30',
   };
   return (
-    <section className={`card p-5 sm:p-6 ${tones[tone]}`}>
+    <section className={`card border-t border-rule p-5 dark:border-t-bbc-red sm:p-6 ${tones[tone]}`}>
       <div className="mb-4 flex items-start justify-between gap-3">
         <div>
-          <h2 className="flex items-center gap-2 text-base font-semibold text-slate-900 dark:text-white">
-            <Icon className="h-4 w-4 text-accent-600 dark:text-accent-400" /> {title}
+          <h2 className="flex items-center gap-2 text-[20px] font-semibold leading-tight text-slate-900 dark:text-white">
+            <Icon className="h-4 w-4 text-accent-600 dark:text-accent-400" aria-hidden="true" /> {title}
             {typeof count === 'number' ? (
-              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600 dark:bg-ink-800 dark:text-slate-300">
+              <span className="rounded-xl bg-white/70 px-2 py-0.5 font-sans text-xs font-semibold tabular-nums text-slate-600 dark:bg-white/10 dark:text-slate-300">
                 {count}
               </span>
             ) : null}
           </h2>
-          {subtitle ? <p className="mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">{subtitle}</p> : null}
+          {subtitle ? <p className="mt-1.5 text-[13px] leading-relaxed text-slate-500 dark:text-slate-400">{subtitle}</p> : null}
         </div>
       </div>
       {children}
@@ -100,25 +100,27 @@ function ComparisonView({ eventId }) {
   return (
     <div className={`space-y-5 ${comparison.loading ? 'opacity-60 transition-opacity' : ''}`}>
       {/* Header */}
-      <section className="card overflow-hidden">
-        <div className="border-b border-slate-200 bg-gradient-to-br from-accent-50 via-white to-white p-6 dark:border-ink-700 dark:from-accent-500/10 dark:via-ink-900 dark:to-ink-900">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="chip bg-accent-500/10 text-accent-700 dark:text-accent-300">
-              <GitCompareArrows className="h-3.5 w-3.5" /> Cross-media comparison
+      <section className="card overflow-hidden border-t-2 border-t-bbc-red">
+        <div className="border-b border-rule p-6 dark:border-white/10">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <span className="story-kicker inline-flex items-center gap-1.5">
+              <GitCompareArrows className="h-3.5 w-3.5" aria-hidden="true" /> Cross-media comparison
             </span>
-            <span className="text-xs text-slate-500 dark:text-slate-400">Generated {formatDateTime(c.generated_at)}</span>
+            <span className="ml-auto font-mono text-[11px] text-slate-500 dark:text-slate-400">
+              Generated {formatDateTime(c.generated_at)}
+            </span>
           </div>
-          <h1 className="mt-3 max-w-4xl font-serif text-2xl font-bold leading-tight tracking-tight text-slate-900 dark:text-white sm:text-[2rem]">
+          <h1 className="mt-3 max-w-4xl text-[28px] font-bold leading-[1.12] tracking-[-0.012em] text-slate-900 dark:text-white sm:text-[36px]">
             {c.title}
           </h1>
-          <div className="mt-4 flex flex-wrap items-center gap-4 text-sm text-slate-600 dark:text-slate-300">
+          <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-slate-600 dark:text-slate-300">
             <span className="inline-flex items-center gap-1.5">
-              <Newspaper className="h-4 w-4 text-accent-600 dark:text-accent-400" />
+              <Newspaper className="h-4 w-4 text-accent-600 dark:text-accent-400" aria-hidden="true" />
               <strong className="font-semibold text-slate-900 dark:text-white">{c.publishers.length}</strong> publisher
               {c.publishers.length === 1 ? '' : 's'}
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <Layers className="h-4 w-4 text-accent-600 dark:text-accent-400" />
+              <Layers className="h-4 w-4 text-accent-600 dark:text-accent-400" aria-hidden="true" />
               <strong className="font-semibold text-slate-900 dark:text-white">
                 {c.publishers.reduce((sum, p) => sum + p.article_count, 0)}
               </strong>{' '}
@@ -126,14 +128,14 @@ function ComparisonView({ eventId }) {
             </span>
             <Link
               to={`/events/${c.event_id}`}
-              className="inline-flex items-center gap-1 text-sm font-medium text-accent-700 hover:underline dark:text-accent-300"
+              className="inline-flex items-center gap-1 text-sm font-semibold text-accent-700 hover:underline dark:text-accent-300"
             >
-              Open event cluster <ArrowRight className="h-3.5 w-3.5" />
+              Open event cluster <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
             </Link>
           </div>
         </div>
-        <div className="flex items-start gap-2.5 bg-slate-50 px-5 py-3.5 text-xs leading-relaxed text-slate-600 dark:bg-ink-850/70 dark:text-slate-300">
-          <Scale className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
+        <div className="flex items-start gap-2.5 bg-white/55 px-5 py-3.5 text-xs leading-relaxed text-slate-600 dark:bg-white/5 dark:text-slate-300">
+          <Scale className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
           <p>{c.disclaimer}</p>
         </div>
       </section>
@@ -146,7 +148,7 @@ function ComparisonView({ eventId }) {
       >
         <div className="space-y-4">
           {c.publishers.map((publisher) => (
-            <div key={publisher.source_id} className="rounded-xl border border-slate-200 p-4 dark:border-ink-700">
+            <div key={publisher.source_id} className="border border-rule border-l-4 border-l-ink-900 p-4 dark:border-white/10 dark:border-l-slate-200">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <p className="text-sm font-semibold text-slate-900 dark:text-white">{publisher.source_name}</p>
@@ -155,13 +157,13 @@ function ComparisonView({ eventId }) {
                     {publisher.first_reported_at ? ` · first report ${formatDateTime(publisher.first_reported_at)}` : ''}
                   </p>
                 </div>
-                <span className="chip bg-slate-100 text-slate-700 dark:bg-ink-800 dark:text-slate-200">
+                <span className="chip bg-slate-100 text-slate-700 dark:bg-white/10 dark:text-slate-200">
                   {publisher.article_count} report{publisher.article_count === 1 ? '' : 's'}
                 </span>
               </div>
-              <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-ink-800">
+              <div className="mt-3 h-1.5 w-full overflow-hidden rounded-xl bg-white/70 dark:bg-white/10">
                 <div
-                  className="h-full rounded-full bg-accent-500"
+                  className="h-full rounded-xl bg-accent-600"
                   style={{ width: `${Math.round((publisher.article_count / maxArticles) * 100)}%` }}
                 />
               </div>
@@ -172,7 +174,7 @@ function ComparisonView({ eventId }) {
                       <Tag className="h-3 w-3" /> Distinctive terms
                     </span>
                     {publisher.framing_keywords.map((keyword) => (
-                      <span key={keyword} className="chip bg-violet-500/10 text-violet-700 dark:text-violet-300">
+                      <span key={keyword} className="chip border border-rule bg-white/55 text-ink-700 dark:border-white/15 dark:bg-white/10 dark:text-slate-300">
                         {keyword}
                       </span>
                     ))}
@@ -213,11 +215,11 @@ function ComparisonView({ eventId }) {
             {c.common_topics.map((topic) => (
               <span
                 key={topic.term}
-                className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-sm dark:border-ink-600 dark:bg-ink-850"
+                className="inline-flex items-center gap-2 rounded-xl border border-rule bg-white/70 px-3 py-1.5 text-sm dark:border-white/15 dark:bg-white/5"
                 title={`Mentioned by ${topic.publishers.join(', ')}`}
               >
                 <span className="font-medium text-slate-800 dark:text-slate-100">{topic.term}</span>
-                <span className="rounded-full bg-accent-500/10 px-1.5 py-0.5 text-[10px] font-bold text-accent-700 dark:text-accent-300">
+                <span className="rounded-xl bg-bbc-red-tint px-1.5 py-0.5 text-[10px] font-bold text-accent-700 dark:bg-red-500/15 dark:text-accent-300">
                   {topic.publisher_count} pub · {topic.article_count} art
                 </span>
               </span>
@@ -238,11 +240,11 @@ function ComparisonView({ eventId }) {
           {c.shared_claims?.length ? (
             <ul className="space-y-3">
               {c.shared_claims.map((claim, index) => (
-                <li key={index} className="rounded-xl border border-emerald-500/20 bg-emerald-500/[0.04] p-3.5">
+                <li key={index} className="border border-emerald-600/25 border-l-4 border-l-emerald-600 bg-emerald-50/50 p-3.5 dark:border-emerald-500/25 dark:border-l-emerald-500 dark:bg-emerald-500/[0.05]">
                   <p className="text-sm leading-relaxed text-slate-800 dark:text-slate-100">{claim.text}</p>
                   <div className="mt-2 flex flex-wrap items-center gap-1.5">
                     {claim.publishers.map((publisher) => (
-                      <span key={publisher} className="chip bg-white text-[11px] text-slate-600 ring-1 ring-slate-200 dark:bg-ink-850 dark:text-slate-300 dark:ring-ink-700">
+                      <span key={publisher} className="chip border border-rule bg-white/70 text-[11px] font-medium normal-case text-slate-600 dark:border-white/15 dark:bg-white/5 dark:text-slate-300">
                         {publisher}
                       </span>
                     ))}
@@ -280,10 +282,10 @@ function ComparisonView({ eventId }) {
           {c.exclusive_claims?.length ? (
             <ul className="space-y-3">
               {c.exclusive_claims.map((claim, index) => (
-                <li key={index} className="rounded-xl border border-violet-500/20 bg-violet-500/[0.04] p-3.5">
+                <li key={index} className="border border-violet-600/25 border-l-4 border-l-violet-600 bg-violet-50/50 p-3.5 dark:border-violet-500/25 dark:border-l-violet-500 dark:bg-violet-500/[0.05]">
                   <p className="text-sm leading-relaxed text-slate-800 dark:text-slate-100">{claim.text}</p>
                   <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-                    <span className="font-semibold text-violet-700 dark:text-violet-300">{claim.publisher}</span>
+                    <span className="font-semibold text-violet-800 dark:text-violet-300">{claim.publisher}</span>
                     <a
                       href={claim.url}
                       target="_blank"
@@ -316,7 +318,7 @@ function ComparisonView({ eventId }) {
         {hasDiffering ? (
           <div className="space-y-4">
             {c.differing_accounts.map((item, index) => (
-              <div key={index} className="rounded-xl border border-amber-500/25 bg-amber-500/[0.05] p-4">
+              <div key={index} className="border border-amber-600/25 border-l-4 border-l-amber-600 bg-amber-50/50 p-4 dark:border-amber-500/25 dark:border-l-amber-500 dark:bg-amber-500/[0.05]">
                 <div className="mb-3 flex flex-wrap items-center gap-1.5">
                   <span className="text-xs font-semibold uppercase tracking-wide text-amber-800 dark:text-amber-300">
                     Topic terms:
@@ -334,7 +336,7 @@ function ComparisonView({ eventId }) {
                       href={account.url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="group block rounded-lg border border-slate-200 bg-white p-3 transition-colors hover:border-amber-400 dark:border-ink-700 dark:bg-ink-850 dark:hover:border-amber-500/60"
+                      className="group block rounded-xl border border-rule bg-white p-3 transition-colors hover:border-amber-500 dark:border-white/10 dark:bg-white/5 dark:hover:border-amber-500/60"
                     >
                       <div className="mb-1.5 flex items-center justify-between gap-2 text-xs">
                         <span className="font-semibold text-slate-800 dark:text-slate-100">{account.publisher}</span>
@@ -365,10 +367,10 @@ function ComparisonView({ eventId }) {
         count={c.timeline?.length || 0}
       >
         {c.timeline?.length ? (
-          <ol className="relative space-y-4 border-l border-slate-200 pl-5 dark:border-ink-700">
+          <ol className="relative space-y-4 border-l border-slate-200 pl-5 dark:border-white/10">
             {c.timeline.map((item) => (
               <li key={`${item.article_id}-${item.published_at}`} className="relative">
-                <span className="absolute -left-[27px] top-1.5 flex h-3.5 w-3.5 items-center justify-center rounded-full border-2 border-white bg-accent-500 dark:border-ink-900" />
+                <span className="absolute -left-[27px] top-1.5 flex h-3.5 w-3.5 items-center justify-center rounded-full border-2 border-white bg-accent-600 dark:border-white/60" />
                 <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
                   <span className="text-xs font-semibold uppercase tracking-wide text-accent-700 dark:text-accent-300">
                     {item.publisher}
@@ -396,7 +398,7 @@ function ComparisonView({ eventId }) {
           <p className="section-title mb-2">People, places and organisations mentioned</p>
           <div className="flex flex-wrap gap-1.5">
             {c.entities.map((entity) => (
-              <span key={entity} className="chip bg-slate-100 text-slate-700 dark:bg-ink-800 dark:text-slate-200">
+              <span key={entity} className="chip bg-slate-100 text-slate-700 dark:bg-white/10 dark:text-slate-200">
                 {entity}
               </span>
             ))}
@@ -417,14 +419,14 @@ function EventPicker() {
       {events.error ? (
         <ErrorState error={events.error} onRetry={events.refetch} title="Could not load events to compare" />
       ) : events.loading && !events.data ? (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid gap-x-6 gap-y-8 md:grid-cols-2 xl:grid-cols-3">
           {Array.from({ length: 6 }).map((_, index) => (
             <EventCardSkeleton key={index} />
           ))}
         </div>
       ) : events.data?.items?.length ? (
         <>
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-rule pb-3 dark:border-white/10">
             <p className="text-sm text-slate-600 dark:text-slate-300">
               <strong className="font-semibold text-slate-900 dark:text-white">{formatNumber(events.data.total)}</strong>{' '}
               corroborated event{events.data.total === 1 ? '' : 's'} available for comparison
@@ -438,7 +440,7 @@ function EventPicker() {
               </select>
             </label>
           </div>
-          <div className={`grid gap-4 md:grid-cols-2 xl:grid-cols-3 ${events.loading ? 'opacity-60 transition-opacity' : ''}`}>
+          <div className={`grid gap-x-6 gap-y-8 md:grid-cols-2 xl:grid-cols-3 ${events.loading ? 'opacity-60 transition-opacity' : ''}`}>
             {events.data.items.map((event) => (
               <div key={event.id} className="relative">
                 <EventCard event={event} showCompare={false} />

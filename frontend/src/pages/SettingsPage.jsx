@@ -34,17 +34,17 @@ import PageHeader from '../components/PageHeader.jsx';
 import { StatusBadge } from '../components/Badges.jsx';
 import ErrorState from '../components/ErrorState.jsx';
 import { LoadingBlock, Spinner } from '../components/Loading.jsx';
-import { formatDateTime, formatNumber, formatRelativeTime } from '../utils/format.js';
+import { formatDateTime, formatModelName, formatNumber, formatRelativeTime } from '../utils/format.js';
 
 function SettingsSection({ icon: Icon, title, description, children, actions }) {
   return (
-    <section className="card p-5 sm:p-6">
-      <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+    <section className="card border-t border-rule p-5 dark:border-t-bbc-red sm:p-6">
+      <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="flex items-center gap-2 text-base font-semibold text-slate-900 dark:text-white">
-            <Icon className="h-4 w-4 text-accent-600 dark:text-accent-400" /> {title}
+          <h2 className="flex items-center gap-2 text-[22px] font-semibold leading-tight text-slate-900 dark:text-white">
+            <Icon className="h-4 w-4 text-accent-600 dark:text-accent-400" aria-hidden="true" /> {title}
           </h2>
-          {description ? <p className="mt-1 max-w-2xl text-xs leading-relaxed text-slate-500 dark:text-slate-400">{description}</p> : null}
+          {description ? <p className="mt-1.5 max-w-2xl text-xs leading-relaxed text-slate-500 dark:text-slate-400">{description}</p> : null}
         </div>
         {actions}
       </div>
@@ -130,11 +130,11 @@ function AdminTools({ onAfterRun }) {
 
   return (
     <>
-      <div className="rounded-xl border border-amber-500/25 bg-amber-500/[0.05] p-4">
+      <div className="border border-amber-600/25 border-l-4 border-l-amber-600 bg-amber-50/70 p-4 dark:border-amber-500/25 dark:border-l-amber-500 dark:bg-amber-500/[0.06]">
         <div className="flex items-start gap-2.5">
-          <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
-          <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
-            These endpoints are protected with an <code className="rounded bg-slate-100 px-1 py-0.5 font-mono text-[11px] dark:bg-ink-800">X-Admin-Key</code>{' '}
+          <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-amber-700 dark:text-amber-400" />
+          <p className="text-xs leading-relaxed text-amber-950/80 dark:text-amber-100/80">
+            These endpoints are protected with an <code className="rounded-xl bg-amber-100 px-1 py-0.5 font-mono text-[11px] text-amber-900 dark:bg-white/10 dark:text-amber-200">X-Admin-Key</code>{' '}
             header. The GitHub Actions collection job uses the same key from repository secrets. The key you type here lives only in this
             component&apos;s memory — it is never saved to localStorage, cookies or the URL, and disappears when you leave the page.
           </p>
@@ -159,7 +159,7 @@ function AdminTools({ onAfterRun }) {
             <button
               type="button"
               onClick={() => setShowKey((v) => !v)}
-              className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+              className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-sm p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
               aria-label={showKey ? 'Hide admin key' : 'Show admin key'}
             >
               {showKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -190,18 +190,18 @@ function AdminTools({ onAfterRun }) {
       ) : null}
 
       {runError ? (
-        <div className="mt-4 flex items-start gap-2 rounded-lg border border-red-500/30 bg-red-500/[0.06] px-3.5 py-2.5 text-xs leading-relaxed text-red-700 dark:text-red-300" role="alert">
+        <div className="mt-4 flex items-start gap-2 border border-red-600/30 border-l-4 border-l-red-600 bg-red-50 px-3.5 py-2.5 text-xs leading-relaxed text-red-800 dark:border-red-500/30 dark:border-l-red-500 dark:bg-red-500/[0.07] dark:text-red-300" role="alert">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
           <p>{runError}</p>
         </div>
       ) : null}
 
       {result ? (
-        <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50/60 p-4 dark:border-ink-700 dark:bg-ink-850/50">
+        <div className="mt-4 rounded-2xl border border-rule bg-white/55 p-4 dark:border-white/10 dark:bg-white/5">
           {result.kind === 'collect' ? (
             <>
               <div className="mb-3 flex flex-wrap items-center gap-2">
-                <span className="chip bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
+                <span className="chip border border-emerald-600/25 bg-emerald-50 text-emerald-800 dark:border-emerald-500/25 dark:bg-emerald-500/10 dark:text-emerald-300">
                   <CheckCircle2 className="h-3.5 w-3.5" /> Sweep complete
                 </span>
                 <span className="text-xs text-slate-500 dark:text-slate-400">
@@ -217,9 +217,9 @@ function AdminTools({ onAfterRun }) {
                   ['Inserted', result.data.articles_inserted],
                   ['Skipped dupes', result.data.articles_skipped_duplicates],
                 ].map(([label, value]) => (
-                  <div key={label} className="rounded-lg bg-white px-3 py-2 dark:bg-ink-900">
-                    <dt className="text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">{label}</dt>
-                    <dd className="mt-0.5 text-lg font-bold tabular-nums text-slate-900 dark:text-white">{value}</dd>
+                  <div key={label} className="border-t border-rule bg-white/70 px-3 py-2 dark:border-white/10 dark:bg-slate-900/60">
+                    <dt className="text-[10px] font-bold uppercase tracking-[0.06em] text-slate-500 dark:text-slate-400">{label}</dt>
+                    <dd className="mt-0.5 font-serif text-[20px] font-bold leading-none tabular-nums text-slate-900 dark:text-white">{value}</dd>
                   </div>
                 ))}
               </dl>
@@ -241,7 +241,7 @@ function AdminTools({ onAfterRun }) {
                 <div className="mt-3 overflow-x-auto">
                   <table className="w-full min-w-[640px] text-left text-xs">
                     <thead className="text-[10px] uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                      <tr className="border-b border-slate-200 dark:border-ink-700">
+                      <tr className="border-b border-rule dark:border-white/10">
                         <th className="py-2 pr-3 font-semibold">Publisher</th>
                         <th className="py-2 pr-3 font-semibold">Status</th>
                         <th className="py-2 pr-3 text-right font-semibold">Fetched</th>
@@ -249,7 +249,7 @@ function AdminTools({ onAfterRun }) {
                         <th className="py-2 font-semibold">Note</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100 dark:divide-ink-800">
+                    <tbody className="divide-y divide-rule dark:divide-ink-800">
                       {result.data.channels.map((channel) => (
                         <tr key={channel.slug}>
                           <td className="py-2 pr-3 font-medium text-slate-800 dark:text-slate-100">{channel.source}</td>
@@ -269,7 +269,7 @@ function AdminTools({ onAfterRun }) {
           ) : (
             <>
               <div className="mb-3 flex flex-wrap items-center gap-2">
-                <span className="chip bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
+                <span className="chip border border-emerald-600/25 bg-emerald-50 text-emerald-800 dark:border-emerald-500/25 dark:bg-emerald-500/10 dark:text-emerald-300">
                   <CheckCircle2 className="h-3.5 w-3.5" />{' '}
                   {result.kind === 'enrich' ? 'Article text backfill complete' : 'Reprocessing complete'}
                 </span>
@@ -338,11 +338,11 @@ export default function SettingsPage() {
 
       <div className="grid gap-5 lg:grid-cols-2">
         {/* Appearance */}
-        <SettingsSection icon={Sun} title="Appearance" description="NewsScope AI ships with a dark navy workspace by default; light mode is available for bright rooms and printing.">
+        <SettingsSection icon={Sun} title="Appearance" description="NewsScope AI uses a bright editorial front page by default; the dark workspace is there for low-light reading.">
           <div className="grid grid-cols-2 gap-3" role="group" aria-label="Theme">
             {[
-              { key: 'dark', label: 'Dark workspace', icon: Moon, hint: 'Deep navy surfaces, light text' },
-              { key: 'light', label: 'Light mode', icon: Sun, hint: 'White and grey surfaces' },
+              { key: 'light', label: 'Light mode', icon: Sun, hint: 'White and newsprint grey surfaces' },
+              { key: 'dark', label: 'Dark workspace', icon: Moon, hint: 'Charcoal surfaces, light text' },
             ].map((option) => {
               const Icon = option.icon;
               const active = theme === option.key;
@@ -354,11 +354,11 @@ export default function SettingsPage() {
                   aria-pressed={active}
                   className={`rounded-xl border p-4 text-left transition-colors ${
                     active
-                      ? 'border-accent-500 bg-accent-500/[0.07] ring-1 ring-accent-500'
-                      : 'border-slate-200 hover:border-accent-300 dark:border-ink-700 dark:hover:border-accent-500/50'
+                      ? 'border-bbc-red bg-bbc-red-tint/60 ring-1 ring-bbc-red dark:bg-red-500/10'
+                      : 'border-rule hover:border-bbc-red dark:border-white/10 dark:hover:border-red-400'
                   }`}
                 >
-                  <Icon className={`h-5 w-5 ${active ? 'text-accent-600 dark:text-accent-400' : 'text-slate-400'}`} />
+                  <Icon className={`h-5 w-5 ${active ? 'text-accent-600 dark:text-accent-300' : 'text-slate-400'}`} />
                   <p className="mt-2 text-sm font-semibold text-slate-900 dark:text-white">{option.label}</p>
                   <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{option.hint}</p>
                 </button>
@@ -371,15 +371,15 @@ export default function SettingsPage() {
         <SettingsSection icon={UserRound} title="Account" description="An account lets you bookmark articles privately. Browsing, search, clusters and comparisons never require signing in.">
           {token && user ? (
             <div>
-              <div className="flex items-center gap-3 rounded-xl border border-slate-200 p-4 dark:border-ink-700">
-                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-accent-600 text-sm font-bold uppercase text-white">
+              <div className="flex items-center gap-3 border border-rule border-l-4 border-l-bbc-red p-4 dark:border-white/10 dark:border-l-bbc-red">
+                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-bbc-red text-sm font-bold uppercase text-white">
                   {user.email.slice(0, 1)}
                 </span>
                 <div className="min-w-0">
                   <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">{user.email}</p>
                   <p className="text-xs text-slate-500 dark:text-slate-400">Signed in</p>
                 </div>
-                <span className="ml-auto chip bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">Active session</span>
+                <span className="ml-auto chip border border-emerald-600/25 bg-emerald-50 text-emerald-800 dark:border-emerald-500/25 dark:bg-emerald-500/10 dark:text-emerald-300">Active session</span>
               </div>
               <div className="mt-4 flex flex-wrap gap-2">
                 <Link to="/bookmarks" className="btn-primary">
@@ -415,10 +415,10 @@ export default function SettingsPage() {
         description="Live diagnostics from the FastAPI backend. On free-tier hosting the service may sleep when idle; the first request can take up to a minute to wake it."
       >
         <div className="mb-4 flex flex-wrap items-center gap-2 text-xs">
-          <span className="chip bg-slate-100 font-mono text-slate-600 dark:bg-ink-800 dark:text-slate-300">{API_URL}</span>
-          {health.data?.version ? <span className="chip bg-slate-100 text-slate-600 dark:bg-ink-800 dark:text-slate-300">v{health.data.version}</span> : null}
+          <span className="chip border border-rule bg-white/55 font-mono text-slate-600 dark:border-white/15 dark:bg-white/5 dark:text-slate-300">{API_URL}</span>
+          {health.data?.version ? <span className="chip border border-rule bg-white/55 text-slate-600 dark:border-white/15 dark:bg-white/5 dark:text-slate-300">v{health.data.version}</span> : null}
           {health.data?.environment ? (
-            <span className="chip bg-slate-100 text-slate-600 dark:bg-ink-800 dark:text-slate-300">{health.data.environment}</span>
+            <span className="chip border border-rule bg-white/55 text-slate-600 dark:border-white/15 dark:bg-white/5 dark:text-slate-300">{health.data.environment}</span>
           ) : null}
         </div>
 
@@ -427,7 +427,7 @@ export default function SettingsPage() {
         ) : health.loading && !health.data ? (
           <LoadingBlock lines={5} />
         ) : health.data ? (
-          <ul className="divide-y divide-slate-200 dark:divide-ink-700">
+          <ul className="divide-y divide-rule dark:divide-ink-700">
             <CheckRow
               ok={health.data.status === 'ok'}
               label="API"
@@ -465,9 +465,9 @@ export default function SettingsPage() {
               label="AI summarisation provider"
               value={
                 deps.ai_provider?.mode === 'local_llm'
-                  ? `Ollama (local)${deps.ai_provider.model ? ` · ${deps.ai_provider.model}` : ''}`
+                  ? `Ollama (local)${deps.ai_provider.model ? ` · ${formatModelName(deps.ai_provider.model)}` : ''}`
                   : deps.ai_provider?.mode === 'remote_ai'
-                    ? `Cloud LLM (${deps.ai_provider.provider}${deps.ai_provider.model ? ` · ${deps.ai_provider.model}` : ''})`
+                    ? `Cloud LLM (${deps.ai_provider.provider}${deps.ai_provider.model ? ` · ${formatModelName(deps.ai_provider.model)}` : ''})`
                     : 'Local extractive fallback'
               }
               detail={
@@ -494,7 +494,7 @@ export default function SettingsPage() {
         title="Sources & coverage"
         description="Every publisher NewsScope AI knows about, with its live collection status. Publishers without a permitted public feed are listed as unavailable rather than scraped or faked."
         actions={
-          <div className="inline-flex rounded-lg bg-slate-100 p-1 dark:bg-ink-850" role="group" aria-label="Filter sources by region">
+          <div className="inline-flex border border-rule-strong bg-white/70 p-0.5 dark:border-white/20 dark:bg-white/5" role="group" aria-label="Filter sources by region">
             {[
               { key: 'all', label: `All ${sources.length || ''}`.trim() },
               { key: 'global', label: 'Global' },
@@ -505,10 +505,10 @@ export default function SettingsPage() {
                 type="button"
                 onClick={() => setRegionFilter(option.key)}
                 aria-pressed={regionFilter === option.key}
-                className={`rounded-md px-2.5 py-1 text-xs font-semibold transition-colors ${
+                className={`rounded-sm px-2.5 py-1 text-xs font-semibold transition-colors ${
                   regionFilter === option.key
-                    ? 'bg-white text-slate-900 shadow-sm dark:bg-ink-700 dark:text-white'
-                    : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
+                    ? 'bg-ink-900 text-white dark:bg-slate-100 dark:text-ink-900'
+                    : 'text-ink-500 hover:text-bbc-red dark:text-slate-400 dark:hover:text-white'
                 }`}
               >
                 {option.label}
@@ -524,14 +524,14 @@ export default function SettingsPage() {
         ) : (
           <>
             <div className="mb-4 flex flex-wrap items-center gap-2 text-xs">
-              <span className="chip bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">{summary.active ?? 0} active feeds</span>
+              <span className="chip border border-emerald-600/25 bg-emerald-50 text-emerald-800 dark:border-emerald-500/25 dark:bg-emerald-500/10 dark:text-emerald-300">{summary.active ?? 0} active feeds</span>
               {(summary.unavailable ?? 0) > 0 ? (
-                <span className="chip bg-amber-500/10 text-amber-700 dark:text-amber-300">{summary.unavailable} unavailable</span>
+                <span className="chip border border-amber-600/25 bg-amber-50 text-amber-800 dark:border-amber-500/25 dark:bg-amber-500/10 dark:text-amber-300">{summary.unavailable} unavailable</span>
               ) : null}
               {(summary.error ?? 0) > 0 ? (
-                <span className="chip bg-red-500/10 text-red-700 dark:text-red-300">{summary.error} in error</span>
+                <span className="chip border border-red-600/25 bg-red-50 text-red-800 dark:border-red-500/25 dark:bg-red-500/10 dark:text-red-300">{summary.error} in error</span>
               ) : null}
-              <span className="chip bg-slate-100 text-slate-600 dark:bg-ink-800 dark:text-slate-300">
+              <span className="chip border border-rule bg-white/55 text-slate-600 dark:border-white/15 dark:bg-white/5 dark:text-slate-300">
                 {summary.total ?? sources.length} publishers tracked
               </span>
               <span className="ml-auto text-slate-500 dark:text-slate-400">
@@ -545,7 +545,7 @@ export default function SettingsPage() {
             <div className="overflow-x-auto">
               <table className="w-full min-w-[820px] text-left text-sm">
                 <thead>
-                  <tr className="border-b border-slate-200 text-[10px] uppercase tracking-wider text-slate-500 dark:border-ink-700 dark:text-slate-400">
+                  <tr className="border-b border-rule text-[10px] uppercase tracking-wider text-slate-500 dark:border-white/10 dark:text-slate-400">
                     <th className="py-2.5 pr-4 font-semibold">Publisher</th>
                     <th className="py-2.5 pr-4 font-semibold">Region</th>
                     <th className="py-2.5 pr-4 font-semibold">Integration</th>
@@ -554,7 +554,7 @@ export default function SettingsPage() {
                     <th className="py-2.5 font-semibold">Last checked / note</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-ink-800">
+                <tbody className="divide-y divide-rule dark:divide-ink-800">
                   {filteredSources.map((source) => (
                     <tr key={source.id} className="align-top">
                       <td className="py-3 pr-4">
@@ -575,7 +575,7 @@ export default function SettingsPage() {
                         </span>
                       </td>
                       <td className="py-3 pr-4">
-                        <span className="chip bg-slate-100 text-[11px] text-slate-600 dark:bg-ink-800 dark:text-slate-300">
+                        <span className="chip border border-rule bg-white/55 text-[11px] text-slate-600 dark:border-white/15 dark:bg-white/5 dark:text-slate-300">
                           {source.integration_type}
                         </span>
                       </td>
@@ -630,7 +630,7 @@ export default function SettingsPage() {
         />
       </SettingsSection>
 
-      <div className="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs leading-relaxed text-slate-500 dark:border-ink-700 dark:bg-ink-900 dark:text-slate-400">
+      <div className="flex items-start gap-2.5 border border-rule border-l-4 border-l-ink-900 bg-white/55 px-4 py-3 text-xs leading-relaxed text-slate-500 dark:border-white/10 dark:border-l-slate-200 dark:text-slate-400">
         <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
         <p>
           <strong className="font-semibold text-slate-700 dark:text-slate-200">Data & privacy.</strong> NewsScope AI stores article metadata,

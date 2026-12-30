@@ -1,6 +1,7 @@
 export const CATEGORY_STYLES = {
   'Artificial Intelligence': 'bg-cyan-500/10 text-cyan-700 dark:bg-cyan-500/15 dark:text-cyan-300 ring-1 ring-inset ring-cyan-500/25',
   'Conflict & Security': 'bg-red-500/10 text-red-700 dark:bg-red-500/15 dark:text-red-300 ring-1 ring-inset ring-red-500/20',
+  Defence: 'bg-lime-500/10 text-lime-700 dark:bg-lime-500/15 dark:text-lime-300 ring-1 ring-inset ring-lime-500/20',
   Politics: 'bg-violet-500/10 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300 ring-1 ring-inset ring-violet-500/20',
   'Business & Economy': 'bg-emerald-500/10 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300 ring-1 ring-inset ring-emerald-500/20',
   Technology: 'bg-sky-500/10 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300 ring-1 ring-inset ring-sky-500/20',
@@ -14,18 +15,18 @@ export const CATEGORY_STYLES = {
 };
 
 export const CHART_COLORS = [
-  '#3b82f6',
-  '#14b8a6',
-  '#f59e0b',
-  '#8b5cf6',
-  '#ef4444',
-  '#22c55e',
-  '#ec4899',
-  '#0ea5e9',
-  '#f97316',
-  '#6366f1',
-  '#84cc16',
-  '#64748b',
+  '#bb1919',
+  '#202224',
+  '#ffd000',
+  '#ff4f00',
+  '#5a5d61',
+  '#0f766e',
+  '#a31515',
+  '#8b8d90',
+  '#cc7a00',
+  '#3a3c3e',
+  '#e07070',
+  '#b8b8b8',
 ];
 
 const PUBLISHER_ACCENTS = [
@@ -116,6 +117,23 @@ export function formatNumber(value) {
 export function formatPercent(value) {
   const number = Number(value || 0);
   return `${Math.round(number * 100)}%`;
+}
+
+// Friendly display labels for hosted model identifiers. API payloads keep the
+// raw OpenRouter slug (for configuration and attribution); the UI should not
+// make readers parse vendor prefixes or ":free" suffixes.
+const MODEL_DISPLAY_NAMES = [
+  { pattern: /nemotron[\s._/-]*3\.5/i, label: 'NVIDIA Nemotron 3.5' },
+];
+
+export function formatModelName(value) {
+  if (!value) return '';
+  const raw = String(value).trim();
+  if (!raw) return '';
+  // "generated_by" identifiers look like "ai:openrouter:<model-slug>".
+  const modelPart = raw.replace(/^ai:[^:]+:/i, '');
+  const known = MODEL_DISPLAY_NAMES.find((entry) => entry.pattern.test(modelPart));
+  return known ? known.label : raw;
 }
 
 export function truncate(text, max = 180) {

@@ -6,10 +6,10 @@ from collections import Counter, defaultdict
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import select
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
-from app.models.models import Article
+from app.models.models import Article, Source
 from app.processing.entities import get_entity_extractor
 from app.processing.text import ensure_utc, strip_html, tokenize
 from app.schemas.schemas import TrendingArticle, TrendingResponse, TrendingTopic
@@ -109,15 +109,24 @@ def get_trending(session: Session, window_hours: int | None = None, limit: int =
     now = datetime.now(timezone.utc)
     cutoff = now - timedelta(hours=window_hours)
 
-    articles = list(
-        session.scalars(
-            select(Article)
-            .options(selectinload(Article.source))
-            .where(Article.published_at >= cutoff, Article.duplicate_of_id.is_(None))
-            .order_by(Article.published_at.desc())
+    # Trending only needs headlines, summaries and source names. Loading whole
+    # Article rows (including full content) made the first request after a
+    # free-tier cold start slow enough to time out in the browser.
+    rows = session.execute(
+        select(
+            Article.id,
+            Article.title,
+            Article.url,
+            Article.summary,
+            Article.published_at,
+            Article.category,
+            Source.name.label("source_name"),
         )
-    )
-    if not articles:
+        .join(Source, Source.id == Article.source_id)
+        .where(Article.published_at >= cutoff, Article.duplicate_of_id.is_(None))
+        .order_by(Article.published_at.desc())
+    ).all()
+    if not rows:
         return TrendingResponse(window_hours=window_hours, generated_at=now, topics=[])
 
     extractor = get_entity_extractor()
@@ -126,9 +135,9 @@ def get_trending(session: Session, window_hours: int | None = None, limit: int =
     term_categories: dict[str, Counter[str]] = defaultdict(Counter)
     term_latest: dict[str, datetime] = {}
     display_names: dict[str, str] = {}
-    article_map = {a.id: a for a in articles}
+    article_map = {row.id: row for row in rows}
 
-    for article in articles:
+    for article in rows:
         title_and_summary = f"{article.title} {strip_html(article.summary or '')}"
         lower_text = title_and_summary.lower()
         pub_dt = ensure_utc(article.published_at)
@@ -148,12 +157,12 @@ def get_trending(session: Session, window_hours: int | None = None, limit: int =
                 display_names.setdefault(keyword, display)
         for term in found_terms:
             term_articles[term].add(article.id)
-            term_publishers[term].add(article.source.name)
+            term_publishers[term].add(article.source_name)
             term_categories[term][article.category] += 1
             if term not in term_latest or pub_dt > term_latest[term]:
                 term_latest[term] = pub_dt
 
-    total_articles = len(articles)
+    total_articles = len(rows)
     topics: list[TrendingTopic] = []
     for term, article_ids in term_articles.items():
         pub_count = len(term_publishers[term])
@@ -192,7 +201,7 @@ def get_trending(session: Session, window_hours: int | None = None, limit: int =
                     TrendingArticle(
                         id=article_map[aid].id,
                         title=article_map[aid].title,
-                        publisher=article_map[aid].source.name,
+                        publisher=article_map[aid].source_name,
                         url=article_map[aid].url,
                         published_at=article_map[aid].published_at,
                         category=article_map[aid].category,

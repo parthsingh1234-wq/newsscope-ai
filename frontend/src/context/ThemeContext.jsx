@@ -10,7 +10,8 @@ function initialTheme() {
   } catch {
     // ignore storage failures
   }
-  return 'dark';
+  // The editorial design is light by default; dark mode is an explicit choice.
+  return 'light';
 }
 
 export function ThemeProvider({ children }) {
@@ -28,7 +29,7 @@ export function ThemeProvider({ children }) {
   }, [theme]);
 
   const setTheme = useCallback((next) => {
-    setThemeState(next === 'light' ? 'light' : 'dark');
+    setThemeState(next === 'dark' ? 'dark' : 'light');
   }, []);
 
   const toggleTheme = useCallback(() => {

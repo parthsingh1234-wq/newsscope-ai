@@ -13,9 +13,11 @@ export class ApiError extends Error {
   }
 }
 
+// The API is deployed on a free tier that can take 30-60s to wake from sleep, so
+// read requests allow a generous first-byte budget instead of failing mid-boot.
 export const http = axios.create({
   baseURL: API_URL,
-  timeout: 45000,
+  timeout: 60000,
   headers: { 'Content-Type': 'application/json' },
 });
 
@@ -73,6 +75,10 @@ export function normalizeError(error) {
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+// Proxy/edge responses while a sleeping free-tier instance is still starting.
+const GATEWAY_RETRY_STATUSES = new Set([502, 503, 504]);
+const RETRY_DELAYS_MS = [1800, 5000];
+
 async function request(path, { method = 'GET', params, data, headers, retry = true, timeout } = {}) {
   const attempt = async () =>
     http.request({
@@ -83,27 +89,35 @@ async function request(path, { method = 'GET', params, data, headers, retry = tr
       headers,
       ...(timeout ? { timeout } : {}),
     });
-  try {
-    const response = await attempt();
-    return response.data;
-  } catch (error) {
-    const transient = !error?.response || error?.code === 'ECONNABORTED' || error?.code === 'ERR_NETWORK';
-    if (retry && transient && method === 'GET') {
-      await sleep(1800);
-      try {
-        const response = await attempt();
-        return response.data;
-      } catch (secondError) {
-        throw normalizeError(secondError);
-      }
+
+  let lastError;
+  for (let tries = 0; ; tries += 1) {
+    try {
+      const response = await attempt();
+      return response.data;
+    } catch (error) {
+      lastError = error;
+      const status = error?.response?.status;
+      const gatewayStarting = GATEWAY_RETRY_STATUSES.has(status);
+      const transient =
+        !error?.response || error?.code === 'ECONNABORTED' || error?.code === 'ERR_NETWORK' || gatewayStarting;
+      // Idempotent GETs get one retry on a timeout/network blip, and up to two
+      // spaced retries when the edge proxy reports the backend is still starting.
+      const maxRetries = gatewayStarting ? 2 : 1;
+      if (!retry || !transient || method !== 'GET' || tries >= maxRetries) break;
+      await sleep(RETRY_DELAYS_MS[tries] ?? RETRY_DELAYS_MS[RETRY_DELAYS_MS.length - 1]);
     }
-    throw normalizeError(error);
   }
+  throw normalizeError(lastError);
 }
 
 export const api = {
   health: () => request('/health', { retry: false }),
-  getAnalytics: () => request('/analytics'),
+  refreshFeed: () => request('/feed/refresh', { method: 'POST', retry: false, timeout: 20000 }),
+  getRefreshStatus: () => request('/feed/refresh/status', { retry: false }),
+  // Analytics and trending run entity extraction over recent coverage, so they
+  // need more time than lightweight reads on a just-woken free-tier instance.
+  getAnalytics: () => request('/analytics', { timeout: 90000 }),
   listArticles: (params = {}) => request('/articles', { params }),
   getArticle: (id) => request(`/articles/${id}`),
   // These two endpoints can call an LLM (local CPU Ollama can take up to a minute),
@@ -113,9 +127,15 @@ export const api = {
   listEvents: (params = {}) => request('/events', { params }),
   getEvent: (id) => request(`/events/${id}`, { timeout: 190000 }),
   getComparison: (id) => request(`/events/${id}/comparison`),
-  getTrending: (params = {}) => request('/trending', { params }),
+  getTrending: (params = {}) => request('/trending', { params, timeout: 90000 }),
   getSources: (params = {}) => request('/sources', { params }),
   getSourceStatus: () => request('/sources/status'),
+
+  // AI-assisted live web news search (OpenRouter web plugin). Never retried
+  // automatically because each live search can be billed by OpenRouter.
+  aiNewsStatus: () => request('/ai/news/status'),
+  aiNewsSearch: (payload) =>
+    request('/ai/news/search', { method: 'POST', data: payload, retry: false, timeout: 150000 }),
 
   register: (payload) => request('/auth/register', { method: 'POST', data: payload, retry: false }),
   login: (payload) => request('/auth/login', { method: 'POST', data: payload, retry: false }),

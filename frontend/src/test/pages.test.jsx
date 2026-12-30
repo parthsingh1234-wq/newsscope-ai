@@ -9,7 +9,8 @@ import BookmarksPage from '../pages/BookmarksPage.jsx';
 import ExplorePage from '../pages/ExplorePage.jsx';
 import NewsFeedPage from '../pages/NewsFeedPage.jsx';
 import ArticleBriefModal from '../components/ArticleBriefModal.jsx';
-import { api } from '../services/api.js';
+import AIAssistedNewsPage from '../pages/AIAssistedNewsPage.jsx';
+import { api, ApiError } from '../services/api.js';
 import { ThemeProvider } from '../context/ThemeContext.jsx';
 import { ToastProvider } from '../context/ToastContext.jsx';
 import { AuthProvider } from '../context/AuthContext.jsx';
@@ -20,6 +21,8 @@ vi.mock('../services/api.js', async (importOriginal) => {
     ...actual,
     api: {
       health: vi.fn(),
+      refreshFeed: vi.fn(),
+      getRefreshStatus: vi.fn(),
       getAnalytics: vi.fn(),
       listArticles: vi.fn(),
       getArticle: vi.fn(),
@@ -31,6 +34,8 @@ vi.mock('../services/api.js', async (importOriginal) => {
       getTrending: vi.fn(),
       getSources: vi.fn(),
       getSourceStatus: vi.fn(),
+      aiNewsStatus: vi.fn(),
+      aiNewsSearch: vi.fn(),
       register: vi.fn(),
       login: vi.fn(),
       me: vi.fn(),
@@ -89,12 +94,110 @@ function renderApp(ui, { route = '/' } = {}) {
 beforeEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
+  api.refreshFeed.mockResolvedValue({ status: 'fresh', running: false, last_refresh_at: nowIso, cooldown_remaining_seconds: 90 });
+  api.getRefreshStatus.mockResolvedValue({ status: 'idle', running: false, last_refresh_at: nowIso, cooldown_remaining_seconds: 90 });
   api.getSourceStatus.mockResolvedValue({ sources: [], summary: { total: 0, active: 0, unavailable: 0, error: 0, unknown: 0 }, latest_collection_at: null });
   api.getSources.mockResolvedValue([
     { ...article.source, feed_url: 'https://feeds.bbci.co.uk/news/rss.xml', source_type: 'rss', integration_type: 'rss', enabled: true, status: 'active' },
   ]);
   api.listEvents.mockResolvedValue({ items: [event], total: 1, page: 1, page_size: 12, pages: 1 });
   api.listArticles.mockResolvedValue({ items: [article], total: 1, page: 1, page_size: 12, pages: 1 });
+  api.aiNewsStatus.mockResolvedValue({
+    available: true,
+    provider: 'openrouter',
+    model: 'nvidia/nemotron-3.5-super-vl:free',
+    web_access: true,
+    web_access_supported: true,
+    web_search_engine: 'OpenRouter Web Search',
+    reason: null,
+    default_max_results: 8,
+    max_results: 10,
+    cache_ttl_seconds: 300,
+  });
+});
+
+const aiNewsResponse = {
+  query: 'Defence news in India today',
+  answer: [
+    'BOTTOM LINE: India cleared a new defence procurement plan [reuters.com](https://www.reuters.com/world/india/defence-123).',
+    '',
+    'LATEST DEVELOPMENTS:',
+    '- The defence ministry approved the plan [reuters.com](https://www.reuters.com/world/india/defence-123).',
+    '- State assembly polls are being held this week [thehindu.com](https://www.thehindu.com/news/national/elections-456).',
+    '',
+    'WHY IT MATTERS: The purchases reshape air-defence capabilities.',
+    'WHAT REMAINS UNCLEAR: Final contract values were not disclosed.',
+  ].join('\n'),
+  generated_by: 'ai:openrouter:nvidia/nemotron-3.5-super-vl:free',
+  provider: 'openrouter',
+  model: 'nvidia/nemotron-3.5-super-vl:free',
+  web_access: true,
+  web_search_engine: 'OpenRouter Web Search',
+  max_results: 8,
+  sources: [
+    {
+      title: 'India clears defence procurement plan',
+      url: 'https://www.reuters.com/world/india/defence-123',
+      domain: 'reuters.com',
+      snippet: 'The defence ministry approved a new procurement plan.',
+    },
+    {
+      title: 'State assembly polls this week',
+      url: 'https://www.thehindu.com/news/national/elections-456',
+      domain: 'thehindu.com',
+      snippet: 'Polling will be held in phases.',
+    },
+  ],
+  caveats: 'Generated from live third-party web search results. Not grounded in the NewsScope article archive.',
+  cached: false,
+  took_ms: 13800,
+  searched_at: nowIso,
+};
+
+const analyticsFixture = {
+  total_articles: 4951,
+  articles_last_24h: 12,
+  total_events: 3,
+  total_sources: 28,
+  active_sources: 25,
+  unavailable_sources: 3,
+  by_source: [{ source_id: 1, name: 'BBC News', region: 'global', country: 'United Kingdom', count: 20 }],
+  by_category: [{ category: 'World', count: 20 }],
+  timeline: [{ date: nowIso.slice(0, 10), count: 4 }],
+  latest_collected_at: nowIso,
+  latest_published_at: nowIso,
+  articles_with_content: 10,
+  top_entities: [{ entity: 'India', count: 5 }],
+};
+
+describe('OverviewPage', () => {
+  it('keeps stories visible when analytics times out and retries analytics from a compact notice', async () => {
+    api.getAnalytics
+      .mockRejectedValueOnce(
+        new ApiError(
+          'The request timed out. The free-tier backend may be waking up from sleep — please try again in a moment.',
+          0,
+          'TIMEOUT',
+        ),
+      )
+      .mockResolvedValue(analyticsFixture);
+    api.getTrending.mockResolvedValue({ window_hours: 48, topics: [] });
+
+    renderApp(<App />, { route: '/' });
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/dashboard analytics are still waking up/i);
+    const titleNodes = await screen.findAllByText(article.title);
+    expect(titleNodes.length).toBeGreaterThan(0);
+    const storyLink = titleNodes.map((node) => node.closest('a')).find(Boolean);
+    expect(storyLink).toHaveAttribute('href', article.url);
+    expect(await screen.findByText(event.title)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /retry analytics/i }));
+
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
+    expect(api.getAnalytics).toHaveBeenCalledTimes(2);
+    expect(await screen.findByText('The week in collected coverage')).toBeInTheDocument();
+  });
 });
 
 describe('TrendingPage', () => {
@@ -373,7 +476,10 @@ describe('ArticleBriefModal', () => {
 
     renderApp(<ArticleBriefModal article={article} onClose={() => {}} />);
 
-    expect(await screen.findByText(/WHAT HAPPENED: Officials will meet next week/)).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'WHAT HAPPENED' })).toBeInTheDocument();
+    expect(screen.getByText('Officials will meet next week [1].')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'WHAT REMAINS UNCLEAR' })).toBeInTheDocument();
+    expect(screen.getByText('The venue is not confirmed.')).toBeInTheDocument();
     expect(screen.getByText(/Extracted text · 812 words/)).toBeInTheDocument();
     expect(screen.getByText('Publicly extracted text preview')).toBeInTheDocument();
     expect(screen.getByText(/Senior officials from India and China will meet next week/)).toBeInTheDocument();
@@ -400,7 +506,8 @@ describe('ArticleBriefModal', () => {
 
     renderApp(<ArticleBriefModal article={article} onClose={() => {}} />);
 
-    expect(await screen.findByText(/WHAT HAPPENED: Officials will meet next week/)).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'WHAT HAPPENED' })).toBeInTheDocument();
+    expect(screen.getByText('Officials will meet next week [1].')).toBeInTheDocument();
     expect(screen.getByText(/Feed article text · 812 words/)).toBeInTheDocument();
     expect(screen.getByText('Publisher feed text preview')).toBeInTheDocument();
     expect(screen.queryByText('Publicly extracted text preview')).not.toBeInTheDocument();
@@ -431,13 +538,104 @@ describe('ArticleBriefModal', () => {
   });
 });
 
+describe('AIAssistedNewsPage', () => {
+  it('shows live internet status, runs a web search and renders the cited briefing and sources', async () => {
+    api.aiNewsSearch.mockResolvedValue({ ...aiNewsResponse, query: 'Defence procurement news in India' });
+
+    renderApp(<AIAssistedNewsPage />, { route: '/ai-news' });
+
+    expect(await screen.findByText('Live web search is on')).toBeInTheDocument();
+    expect(screen.getByText('NVIDIA Nemotron 3.5')).toBeInTheDocument();
+    expect(screen.queryByText(/nemotron-3\.5-super-vl/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/OpenRouter bills each web search to your credits/i)).toBeInTheDocument();
+    expect(api.aiNewsSearch).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByLabelText('News question or topic'), {
+      target: { value: '  Defence   procurement news in India ' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /search live web/i }));
+
+    expect(await screen.findByRole('heading', { name: 'Defence procurement news in India' })).toBeInTheDocument();
+    expect(api.aiNewsSearch).toHaveBeenCalledTimes(1);
+    expect(api.aiNewsSearch).toHaveBeenCalledWith({ query: 'Defence procurement news in India', max_results: 8 });
+
+    // Structured labels from Nemotron's briefing are rendered as headed sections.
+    expect(screen.getByRole('heading', { name: 'BOTTOM LINE' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'LATEST DEVELOPMENTS' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'WHY IT MATTERS' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'WHAT REMAINS UNCLEAR' })).toBeInTheDocument();
+    expect(screen.getByText('Internet access used')).toBeInTheDocument();
+    expect(screen.getAllByText('NVIDIA Nemotron 3.5').length).toBeGreaterThanOrEqual(2);
+    expect(screen.queryByText(/nemotron-3\.5-super-vl/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/Live search in 13\.8s/)).toBeInTheDocument();
+
+    // Inline citations are safe external links and web sources are clickable cards.
+    const sources = screen.getByRole('list', { name: 'Web sources from the live search' });
+    const sourceLinks = within(sources).getAllByRole('link');
+    expect(sourceLinks).toHaveLength(2);
+    expect(sourceLinks[0]).toHaveAttribute('href', 'https://www.reuters.com/world/india/defence-123');
+    expect(sourceLinks[0]).toHaveAttribute('target', '_blank');
+    expect(sourceLinks[1]).toHaveAttribute('href', 'https://www.thehindu.com/news/national/elections-456');
+    expect(within(sources).getByText('reuters.com')).toBeInTheDocument();
+    expect(within(sources).getByText('thehindu.com')).toBeInTheDocument();
+    expect(within(sources).getByText('The defence ministry approved a new procurement plan.')).toBeInTheDocument();
+    expect(screen.getByText(/Not grounded in the NewsScope article archive/i)).toBeInTheDocument();
+
+    const inlineLinks = screen.getAllByRole('link', { name: 'reuters.com' });
+    expect(inlineLinks.length).toBeGreaterThanOrEqual(2);
+    expect(inlineLinks[0]).toHaveAttribute('href', 'https://www.reuters.com/world/india/defence-123');
+
+    // The query is remembered in local storage for quick re-runs.
+    expect(await screen.findByRole('button', { name: 'Defence procurement news in India' })).toBeInTheDocument();
+    expect(JSON.parse(localStorage.getItem('newsscope_ai_news_recent'))).toEqual([
+      'Defence procurement news in India',
+    ]);
+  });
+
+  it('explains why live search is unavailable and disables the form', async () => {
+    api.aiNewsStatus.mockResolvedValue({
+      available: false,
+      provider: 'none',
+      model: 'gpt-4o-mini',
+      web_access: false,
+      web_access_supported: false,
+      web_search_engine: 'OpenRouter Web Search',
+      reason: 'OpenRouter is not configured. Set AI_PROVIDER=openrouter on the backend.',
+      default_max_results: 8,
+      max_results: 10,
+      cache_ttl_seconds: 300,
+    });
+
+    renderApp(<AIAssistedNewsPage />, { route: '/ai-news' });
+
+    expect(await screen.findByText('Live web search is unavailable')).toBeInTheDocument();
+    expect(screen.getByText(/Set AI_PROVIDER=openrouter on the backend/)).toBeInTheDocument();
+    expect(screen.getByLabelText('News question or topic')).toBeDisabled();
+    expect(screen.getByRole('button', { name: /search live web/i })).toBeDisabled();
+    expect(api.aiNewsSearch).not.toHaveBeenCalled();
+  });
+
+  it('surfaces web search failures instead of showing a fallback answer', async () => {
+    api.aiNewsSearch.mockRejectedValue(new Error('Web search failed: HTTP 402 — credits required'));
+
+    renderApp(<AIAssistedNewsPage />, { route: '/ai-news?q=defence%20news' });
+
+    fireEvent.click(await screen.findByRole('button', { name: /search live web/i }));
+
+    expect(await screen.findByText('The live web search failed')).toBeInTheDocument();
+    expect(screen.getByText(/HTTP 402 — credits required/)).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Defence news in India today' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Internet access used')).not.toBeInTheDocument();
+  });
+});
+
 describe('App routing', () => {
   it('renders the layout navigation and a not-found page for unknown routes', async () => {
     renderApp(<App />, { route: '/definitely-not-a-page' });
 
     expect(await screen.findByText('This page is off the radar')).toBeInTheDocument();
     const nav = screen.getByRole('navigation', { name: /main navigation/i });
-    ['Overview', 'Explore News', 'Global News', 'Indian News', 'Event Clusters', 'Coverage Comparison', 'AI Analysis', 'Trending Topics', 'Bookmarks', 'Settings'].forEach(
+    ['Overview', 'Explore News', 'Global News', 'Indian News', 'Event Clusters', 'Coverage Comparison', 'AI Analysis', 'AI Assisted News', 'Trending Topics', 'Bookmarks', 'Settings'].forEach(
       (label) => {
         expect(within(nav).getByRole('link', { name: new RegExp(label, 'i') })).toBeInTheDocument();
       },

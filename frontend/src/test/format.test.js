@@ -3,6 +3,7 @@ import {
   categoryStyle,
   extractDomain,
   formatDateTime,
+  formatModelName,
   formatNumber,
   formatPercent,
   formatRelativeTime,
@@ -28,6 +29,14 @@ describe('format utilities', () => {
     expect(formatPercent(0.456)).toBe('46%');
     expect(formatPercent(1)).toBe('100%');
     expect(formatPercent(undefined)).toBe('0%');
+  });
+
+  it('shows a friendly model name instead of the raw OpenRouter slug', () => {
+    expect(formatModelName('nvidia/nemotron-3.5-super-vl:free')).toBe('NVIDIA Nemotron 3.5');
+    expect(formatModelName('ai:openrouter:nvidia/nemotron-3.5-super-vl:free')).toBe('NVIDIA Nemotron 3.5');
+    expect(formatModelName('NVIDIA Nemotron 3.5')).toBe('NVIDIA Nemotron 3.5');
+    expect(formatModelName('local_extractive')).toBe('local_extractive');
+    expect(formatModelName(null)).toBe('');
   });
 
   it('formats relative times across units', () => {

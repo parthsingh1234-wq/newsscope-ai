@@ -90,10 +90,11 @@ def store_feed_entries(
         if not title or not canonical_url:
             skipped += 1
             continue
-        summary = clean_summary(raw.get("summary"), max_chars=700)
+        summary = clean_summary(raw.get("summary"), max_chars=1200)
         feed_content = raw.get("feed_content")
+        content_limit = int(getattr(get_settings(), "content_max_chars", 60000) or 60000)
         if feed_content and len(str(feed_content).strip()) >= 450:
-            content_val = str(feed_content).strip()[:16000]
+            content_val = str(feed_content).strip()[:content_limit]
             # Publisher-supplied feed body: stored immediately, never mislabelled
             # as text fetched from the public article page.
             content_status_val = "feed_content"
@@ -105,8 +106,21 @@ def store_feed_entries(
         existing = find_existing_duplicate(session, canonical_url, title, summary)
         duplicate_of_id: int | None = None
         if existing is not None:
-            # Exact URL or same publisher's identical title/content -> skip outright
+            # Exact URL or same publisher's identical title/content -> skip outright,
+            # except when the feed now supplies a longer publisher-provided body
+            # (for example after the stored feed-body cap was raised).
             if existing.canonical_url == canonical_url or existing.source_id == source.id:
+                if (
+                    existing.source_id == source.id
+                    and existing.canonical_url == canonical_url
+                    and content_val
+                    and existing.content_status == "feed_content"
+                    and len(content_val) > len(existing.content or "")
+                ):
+                    existing.content = content_val
+                    existing.content_fetched_at = now
+                    existing.content_error = None
+                    existing.embedding = None
                 skipped += 1
                 continue
             # Different publisher with identical title/content -> keep publisher record, flag as syndicated copy

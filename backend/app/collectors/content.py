@@ -71,6 +71,9 @@ _ROBOTS_FAILURE_TTL_SECONDS = 300.0
 _MAX_REDIRECTS = 4
 
 
+DEFAULT_CONTENT_MAX_CHARS = 60000
+
+
 @dataclass
 class ContentResult:
     status: str
@@ -207,7 +210,7 @@ def validate_extracted_text(
     return True, None
 
 
-def cap_content_text(text: str, max_chars: int = 12000) -> str:
+def cap_content_text(text: str, max_chars: int = DEFAULT_CONTENT_MAX_CHARS) -> str:
     """Cap stored article text at a paragraph/sentence/word boundary."""
     cleaned = _normalize_lines(text)
     if len(cleaned) <= max_chars:
@@ -261,8 +264,8 @@ class ArticleContentExtractor:
         *,
         timeout: float = 25.0,
         request_delay: float = 1.0,
-        max_response_bytes: int = 8_000_000,
-        max_content_chars: int = 12000,
+        max_response_bytes: int = 12_000_000,
+        max_content_chars: int = DEFAULT_CONTENT_MAX_CHARS,
         min_content_chars: int = 300,
         robots_ttl_seconds: float = _ROBOTS_TTL_SECONDS,
         transport: httpx.BaseTransport | None = None,

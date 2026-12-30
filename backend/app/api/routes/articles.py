@@ -83,7 +83,7 @@ def get_article_summary(article_id: int, db: Session = Depends(get_db)) -> dict:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Article not found.")
     summary_text, generated_by = summarize_article_ai(article)
     _, basis = article_material(article)
-    entity_text = f"{article.title}. {article.summary or ''}. {(article.content or '')[:4000]}"
+    entity_text = f"{article.title}. {article.summary or ''}. {(article.content or '')[:8000]}"
     entities = get_entity_extractor().extract(entity_text, limit=12)
     if basis == "extracted_article_text" and article.content_status == "feed_content":
         caveats = (

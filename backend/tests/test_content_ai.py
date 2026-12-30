@@ -32,7 +32,7 @@ EXTRACTED_BODY = "\n\n".join(EXTRACTED_PARAGRAPHS) + " zzbodytoken"
 LONG_BODY = (
     "The finance ministry said the new data protection rules would take effect across all states next April after a lengthy parliamentary debate. "
     "Officials added that technology companies must register with an independent regulator within ninety days and publish annual compliance reports. "
-) * 6 + " zzbodysentinel"
+) * 20 + " zzbodysentinel"
 
 
 # ---------------------------------------------------------------------------
@@ -61,7 +61,7 @@ def test_article_api_exposes_preview_not_full_body_and_searches_extracted_text(
     assert detail["has_extracted_content"] is True
     assert detail["content_status"] == "extracted"
     assert detail["content_word_count"] == len(LONG_BODY.split())
-    assert detail["content_excerpt"] and len(detail["content_excerpt"]) <= 900
+    assert detail["content_excerpt"] and len(detail["content_excerpt"]) <= 4000
     assert detail["content_fetched_at"]
     # The full stored body is never returned by the API, only the capped preview.
     assert "content" not in detail
@@ -107,7 +107,7 @@ def test_article_summary_endpoint_reports_extracted_content_basis(client, db, se
     assert data["content_excerpt"] and "finance ministry" in data["content_excerpt"]
     # Only a short attributed preview is returned, never the full stored body.
     assert "content_preview" not in data and "content" not in data
-    assert len(data["content_excerpt"]) <= 900
+    assert len(data["content_excerpt"]) <= 4000
     # Local fallback prefers the first sentences of the extracted page over the feed summary.
     assert "finance ministry" in data["summary"]
     assert "short publisher feed summary" not in data["summary"]
@@ -157,7 +157,7 @@ def test_publisher_rss_body_is_labelled_as_feed_content_not_page_extraction(
     # Article listing exposes the short preview, provenance status and word count.
     listed = client.get(f"/articles/{article.id}").json()
     assert listed["content_status"] == "feed_content"
-    assert listed["content_excerpt"] and len(listed["content_excerpt"]) <= 900
+    assert listed["content_excerpt"] and len(listed["content_excerpt"]) <= 4000
     assert listed["content_word_count"] > 40
 
     # The brief's caveat and basis are honest about where the article text came from.
@@ -303,7 +303,7 @@ def test_event_synthesis_prompt_uses_extracted_text_and_reports_full_text_covera
         assert "publisher summary: A weather alert" in prompt
         assert "WHERE REPORTS AGREE" in prompt and "WHERE THEY DIFFER" in prompt
         assert "WHAT REMAINS UNCLEAR" in prompt
-        assert "200-300 words" in prompt
+        assert "450-600 words" in prompt
         assert "Never invent facts" in captured["system"]
         assert "full article text" in summary.caveats
         assert "publisher's own rss feed" in summary.caveats.lower()
@@ -401,8 +401,10 @@ def test_article_brief_uses_extracted_text_and_cache_invalidates_on_new_content(
         prompt = calls["prompts"][0]
         assert "Source material type: extracted article text" in prompt
         assert "ARTICLEEXTRACTONE" in prompt
+        assert "BOTTOM LINE:" in prompt and "KEY DETAILS:" in prompt
         assert "WHAT HAPPENED:" in prompt and "WHY IT MATTERS:" in prompt
         assert "WHAT REMAINS UNCLEAR:" in prompt
+        assert "300-400 words" in prompt
 
         # Second call is served from cache.
         assert summarize_article_ai(article)[0] == text

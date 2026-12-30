@@ -138,7 +138,7 @@ def normalize_entry(entry: Any, source_name: str = "") -> NormalizedEntry | None
         raw_content = str(content_items[0].get("value") or "")
     if not raw_summary:
         raw_summary = raw_content
-    summary = clean_summary(raw_summary, max_chars=700)
+    summary = clean_summary(raw_summary, max_chars=1200)
     # If the RSS feed itself publishes rich body text (e.g. content:encoded on
     # TechCrunch, The Verge, Guardian, Ars Technica, Hugging Face), store it as
     # publisher-provided feed body text (labelled "feed_content", not page-extracted).
@@ -149,7 +149,7 @@ def normalize_entry(entry: Any, source_name: str = "") -> NormalizedEntry | None
 
         plain_body = strip_html(candidate_html)
         if len(plain_body) >= 450 and len(plain_body) >= len(summary) + 120:
-            feed_content = plain_body[:16000]
+            feed_content = plain_body[:60000]
     published_at = (
         parse_struct_time(entry.get("published_parsed"))
         or parse_struct_time(entry.get("updated_parsed"))

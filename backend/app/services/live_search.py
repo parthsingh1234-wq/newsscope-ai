@@ -144,7 +144,7 @@ def _fetch_bing_news(query: str, timeout: float, user_agent: str, limit: int) ->
             link = link.split("#publisher=newsstand", 1)[0]
         if not is_safe_http_url(link):
             continue
-        summary = clean_summary(str(entry.get("summary") or entry.get("description") or ""), max_chars=700)
+        summary = clean_summary(str(entry.get("summary") or entry.get("description") or ""), max_chars=1200)
         publisher = normalize_whitespace(str(entry.get("news_source") or ""))
         if not publisher:
             publisher = _domain_of(link) or "Web News"
@@ -213,7 +213,7 @@ def _fetch_google_news(query: str, timeout: float, user_agent: str, limit: int) 
         if raw_summary.lower().startswith(title.lower()[:40]):
             summary = ""
         else:
-            summary = clean_summary(raw_summary, max_chars=700)
+            summary = clean_summary(raw_summary, max_chars=1200)
         published_at = (
             parse_struct_time(entry.get("published_parsed"))
             or parse_struct_time(entry.get("updated_parsed"))

@@ -28,7 +28,9 @@ import EmptyState from '../components/EmptyState.jsx';
 import { CategoryBadge } from '../components/Badges.jsx';
 import { LoadingBlock, Spinner } from '../components/Loading.jsx';
 import PublisherAvatar from '../components/PublisherAvatar.jsx';
-import { formatDateTime, formatNumber, formatRelativeTime } from '../utils/format.js';
+import BriefSections from '../components/BriefSections.jsx';
+import { useRefresh } from '../context/RefreshContext.jsx';
+import { formatDateTime, formatModelName, formatNumber, formatRelativeTime } from '../utils/format.js';
 
 const MODE_COPY = {
   local_extractive_fallback: {
@@ -67,42 +69,44 @@ function EngineStatusCard({ health }) {
   const copy = degraded ? MODE_COPY.llm_unavailable : MODE_COPY[ai.mode] || MODE_COPY.local_extractive_fallback;
 
   return (
-    <section className="card overflow-hidden">
+    <section className="card overflow-hidden border-t-2 border-t-bbc-red">
       <div className="grid gap-0 lg:grid-cols-[1.1fr_0.9fr]">
-        <div className="border-b border-slate-200 p-5 dark:border-ink-700 lg:border-b-0 lg:border-r">
-          <div className="flex items-center gap-2">
+        <div className="border-b border-rule p-5 dark:border-white/10 lg:border-b-0 lg:border-r">
+          <div className="flex flex-wrap items-center gap-3">
             <span
-              className={`flex h-9 w-9 items-center justify-center rounded-xl ${
+              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
                 degraded
-                  ? 'bg-amber-500/10 text-amber-700 dark:text-amber-300'
-                  : 'bg-accent-500/10 text-accent-700 dark:text-accent-300'
+                  ? 'bg-amber-100 text-amber-800 dark:bg-amber-500/10 dark:text-amber-300'
+                  : remote
+                    ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-300'
+                    : 'bg-bbc-red-tint text-bbc-red dark:bg-red-500/10 dark:text-red-300'
               }`}
             >
               {degraded ? <AlertTriangle className="h-5 w-5" /> : remote ? <Bot className="h-5 w-5" /> : <Cpu className="h-5 w-5" />}
             </span>
-            <div>
-              <p className="text-sm font-semibold text-slate-900 dark:text-white">{copy.title}</p>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+            <div className="min-w-0">
+              <h2 className="text-[23px] font-semibold leading-tight text-slate-900 dark:text-white">{copy.title}</h2>
+              <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                 Provider: <span className="font-mono">{ai.provider || 'none'}</span>
-                {ai.model ? <span className="font-mono"> · {ai.model}</span> : null}
+                {ai.model ? <span className="font-medium"> · {formatModelName(ai.model)}</span> : null}
               </p>
             </div>
             <span
-              className={`ml-auto chip ${
+              className={`chip ml-auto border ${
                 degraded
-                  ? 'bg-amber-500/10 text-amber-700 dark:text-amber-300'
+                  ? 'border-amber-600/30 bg-amber-50 text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300'
                   : remote
-                    ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-                    : 'bg-accent-500/10 text-accent-700 dark:text-accent-300'
+                    ? 'border-emerald-600/30 bg-emerald-50 text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300'
+                    : 'border-rule bg-white/55 text-ink-700 dark:border-white/15 dark:bg-white/5 dark:text-slate-200'
               }`}
             >
               {copy.badge}
             </span>
           </div>
-          <p className="mt-3 text-sm leading-relaxed text-slate-600 dark:text-slate-300">{copy.description}</p>
+          <p className="mt-3 text-[15px] leading-relaxed text-slate-600 dark:text-slate-300">{copy.description}</p>
           {degraded ? (
             <p
-              className="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs leading-relaxed text-amber-800 dark:text-amber-200"
+              className="mt-3 rounded-xl border border-amber-600/30 border-l-4 border-l-amber-600 bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-900 dark:border-amber-500/30 dark:border-l-amber-500 dark:bg-amber-500/10 dark:text-amber-200"
               role="status"
             >
               The last LLM attempt failed, so the extractive fallback was used:{' '}
@@ -110,14 +114,14 @@ function EngineStatusCard({ health }) {
             </p>
           ) : null}
           <div className="mt-4 grid gap-2 text-xs text-slate-500 dark:text-slate-400 sm:grid-cols-2">
-            <div className="rounded-lg bg-slate-50 px-3 py-2 dark:bg-ink-850/70">
+            <div className="rounded-xl border border-rule bg-white/55 px-3 py-2 dark:border-white/10 dark:bg-white/5">
               <span className="font-semibold text-slate-700 dark:text-slate-200">Embeddings</span>
               <p className="mt-0.5 break-all font-mono text-[11px]">
                 {embeddings.active_backend || '—'} · {embeddings.dimensions || '—'} dims
               </p>
               <p className="mt-0.5 break-all">{embeddings.model || ''}</p>
             </div>
-            <div className="rounded-lg bg-slate-50 px-3 py-2 dark:bg-ink-850/70">
+            <div className="rounded-xl border border-rule bg-white/55 px-3 py-2 dark:border-white/10 dark:bg-white/5">
               <span className="inline-flex items-center gap-1 font-semibold text-slate-700 dark:text-slate-200">
                 <Database className="h-3 w-3" /> Database
               </span>
@@ -134,9 +138,9 @@ function EngineStatusCard({ health }) {
           </div>
         </div>
 
-        <div className="bg-slate-50/70 p-5 dark:bg-ink-850/40">
+        <div className="bg-white/55 p-5 dark:bg-white/5">
           <p className="section-title mb-3">How NewsScope AI keeps synthesis honest</p>
-          <ul className="space-y-2.5 text-sm text-slate-600 dark:text-slate-300">
+          <ul className="space-y-2.5 text-[13px] text-slate-600 dark:text-slate-300">
             {[
               'Every statement is traced to a collected headline, publisher summary or full article text (publicly extracted or publisher-provided in its RSS feed), with a source link.',
               'When publishers disagree, the conflict is surfaced rather than smoothed over.',
@@ -162,14 +166,15 @@ function EventSynthesis({ eventId, onChange }) {
   const list = events.data?.items || [];
 
   return (
-    <section className="card p-5 sm:p-6">
+    <section className="card border-t border-rule p-5 dark:border-t-bbc-red sm:p-7">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="flex items-center gap-2 text-base font-semibold text-slate-900 dark:text-white">
-            <Layers className="h-4 w-4 text-accent-600 dark:text-accent-400" /> Event synthesis
+          <p className="story-kicker mb-1.5">Cited synthesis</p>
+          <h2 className="flex items-center gap-2 text-[24px] font-semibold leading-tight text-slate-900 dark:text-white sm:text-[26px]">
+            <Layers className="h-5 w-5 text-accent-600 dark:text-accent-400" aria-hidden="true" /> Event synthesis
           </h2>
-          <p className="mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-            Choose a corroborated event cluster to synthesise what its publishers reported, with citations.
+          <p className="mt-2 max-w-xl text-[13px] leading-relaxed text-slate-500 dark:text-slate-400">
+            Choose a corroborated event cluster to synthesise what its publishers reported, with a detailed cited analysis.
           </p>
         </div>
         <label className="w-full sm:w-72">
@@ -211,7 +216,7 @@ function EventSynthesis({ eventId, onChange }) {
           {detail.error ? (
             <ErrorState error={detail.error} onRetry={detail.refetch} title="Could not generate event synthesis" />
           ) : detail.loading && !detail.data ? (
-            <div className="rounded-xl border border-slate-200 p-4 dark:border-ink-700">
+            <div className="rounded-xl border border-rule p-4 dark:border-white/10">
               <div className="flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400" role="status">
                 <Spinner className="h-4 w-4 text-accent-500" /> Synthesising coverage from collected reports…
               </div>
@@ -221,39 +226,39 @@ function EventSynthesis({ eventId, onChange }) {
             </div>
           ) : detail.data ? (
             <div className={detail.loading ? 'opacity-60 transition-opacity' : ''}>
-              <div className="rounded-xl border border-slate-200 p-4 dark:border-ink-700 sm:p-5">
+              <div className="rounded-2xl border border-rule bg-white/55 p-5 dark:border-white/10 dark:bg-white/5 sm:p-7">
                 <div className="flex flex-wrap items-center gap-2">
                   <CategoryBadge category={detail.data.category} />
-                  <span className="chip bg-slate-100 text-slate-600 dark:bg-ink-800 dark:text-slate-300">
+                  <span className="chip border border-rule bg-white/55 text-slate-600 dark:border-white/15 dark:bg-white/5 dark:text-slate-300">
                     {detail.data.publisher_count} publishers · {detail.data.article_count} reports
                   </span>
                   {detail.data.summary?.generated_by ? (
-                    <span className="chip bg-accent-500/10 font-mono text-[10px] text-accent-700 dark:text-accent-300">
-                      {detail.data.summary.generated_by}
+                    <span className="chip border border-rule bg-white/55 text-[10px] font-medium text-ink-600 dark:border-white/15 dark:bg-white/5 dark:text-slate-300">
+                      {formatModelName(detail.data.summary.generated_by)}
                     </span>
                   ) : null}
                 </div>
-                <h3 className="mt-3 font-serif text-xl font-bold leading-snug text-slate-900 dark:text-white">
+                <h3 className="mt-3 text-[26px] font-bold leading-[1.16] tracking-[-0.01em] text-slate-900 dark:text-white sm:text-[30px]">
                   {detail.data.title}
                 </h3>
 
                 {detail.data.summary ? (
                   <>
-                    <p className="mt-4 whitespace-pre-line rounded-xl border border-accent-500/25 bg-accent-500/[0.06] p-4 text-sm leading-relaxed text-slate-700 dark:text-slate-200">
-                      {detail.data.summary.overview}
-                    </p>
+                    <div className="mt-5 border border-rule border-l-4 border-l-bbc-red bg-white/55 p-4 dark:border-white/10 dark:border-l-bbc-red dark:bg-white/5 sm:p-5">
+                      <BriefSections text={detail.data.summary.overview} size="lg" />
+                    </div>
 
                     {detail.data.summary.key_developments?.length ? (
-                      <div className="mt-5">
+                      <div className="mt-6">
                         <p className="section-title mb-3">Key developments with citations</p>
-                        <ol className="space-y-3">
+                        <ol className="space-y-3.5">
                           {detail.data.summary.key_developments.map((item, index) => (
                             <li
                               key={`${item.article_id}-${index}`}
-                              className="rounded-lg border border-slate-200 bg-slate-50/60 p-3 dark:border-ink-700 dark:bg-ink-850/50"
+                              className="rounded-xl border border-rule border-l-2 border-l-rule-strong bg-white/55 p-4 dark:border-white/10 dark:border-l-slate-500 dark:bg-white/5"
                             >
-                              <p className="text-sm leading-relaxed text-slate-700 dark:text-slate-200">{item.text}</p>
-                              <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
+                              <p className="text-[15.5px] leading-[1.65] text-slate-700 dark:text-slate-200">{item.text}</p>
+                              <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] text-slate-500 dark:text-slate-400">
                                 <span className="font-semibold text-slate-700 dark:text-slate-300">{item.publisher}</span>
                                 {item.published_at ? <span>· {formatDateTime(item.published_at)}</span> : null}
                                 <a
@@ -276,7 +281,7 @@ function EventSynthesis({ eventId, onChange }) {
                         <p className="section-title mb-2">Entities</p>
                         <div className="flex flex-wrap gap-1.5">
                           {detail.data.summary.entities.map((entity) => (
-                            <span key={entity} className="chip bg-slate-100 text-slate-700 dark:bg-ink-800 dark:text-slate-200">
+                            <span key={entity} className="chip border border-rule bg-white/70 px-2 py-0.5 text-[13px] text-slate-700 dark:border-white/15 dark:bg-white/5 dark:text-slate-200">
                               {entity}
                             </span>
                           ))}
@@ -284,7 +289,7 @@ function EventSynthesis({ eventId, onChange }) {
                       </div>
                     ) : null}
 
-                    <div className="mt-5 flex items-start gap-2 rounded-lg bg-amber-500/[0.07] px-3 py-2.5 text-xs leading-relaxed text-amber-800 dark:text-amber-200">
+                    <div className="mt-5 flex items-start gap-2 border border-amber-600/25 border-l-4 border-l-amber-600 bg-amber-50/70 px-3.5 py-3 text-[12.5px] leading-relaxed text-amber-900 dark:border-amber-500/25 dark:border-l-amber-500 dark:bg-amber-500/[0.07] dark:text-amber-200">
                       <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                       <p>{detail.data.summary.caveats}</p>
                     </div>
@@ -344,14 +349,15 @@ function ArticleBriefs({ initialArticleId }) {
   const items = recent.data?.items || [];
 
   return (
-    <section className="card p-5 sm:p-6">
+    <section className="card border-t border-rule p-5 dark:border-t-bbc-red sm:p-7">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="flex items-center gap-2 text-base font-semibold text-slate-900 dark:text-white">
-            <FileText className="h-4 w-4 text-accent-600 dark:text-accent-400" /> Article briefs
+          <p className="story-kicker mb-1.5">One story at a time</p>
+          <h2 className="flex items-center gap-2 text-[24px] font-semibold leading-tight text-slate-900 dark:text-white sm:text-[26px]">
+            <FileText className="h-5 w-5 text-accent-600 dark:text-accent-400" aria-hidden="true" /> Article briefs
           </h2>
-          <p className="mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-            A plain-language brief built from an article&apos;s headline, publisher summary and full article text when available (publicly extracted or publisher-provided in its RSS feed), with the detected entities.
+          <p className="mt-2 max-w-xl text-[13px] leading-relaxed text-slate-500 dark:text-slate-400">
+            A detailed, plain-language brief built from an article&apos;s headline, publisher summary and full article text when available (publicly extracted or publisher-provided in its RSS feed), with the detected entities.
           </p>
         </div>
         <form onSubmit={openLookup} className="flex w-full items-center gap-2 sm:w-auto">
@@ -382,17 +388,17 @@ function ArticleBriefs({ initialArticleId }) {
         ) : recent.loading && !recent.data ? (
           <LoadingBlock lines={6} />
         ) : items.length ? (
-          <ul className="divide-y divide-slate-200 dark:divide-ink-700">
+          <ul className="divide-y divide-rule dark:divide-ink-700">
             {items.map((article) => (
-              <li key={article.id} className="flex items-start gap-3 py-3 first:pt-0 last:pb-0">
+              <li key={article.id} className="flex items-start gap-3 py-3.5 first:pt-0 last:pb-0">
                 <PublisherAvatar name={article.source?.name} size="sm" />
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-medium leading-snug text-slate-800 dark:text-slate-100">{article.title}</p>
-                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                  <p className="font-serif text-[17px] font-semibold leading-snug text-slate-800 dark:text-slate-100">{article.title}</p>
+                  <p className="mt-1 text-[12.5px] text-slate-500 dark:text-slate-400">
                     {article.source?.name} · {formatRelativeTime(article.published_at)} · #{article.id}
                   </p>
                 </div>
-                <button type="button" onClick={() => setBriefArticle(article)} className="btn-secondary shrink-0 px-2.5 py-1.5 text-xs">
+                <button type="button" onClick={() => setBriefArticle(article)} className="btn-secondary shrink-0 px-3 py-1.5 text-xs">
                   <Sparkles className="h-3.5 w-3.5" /> Brief
                 </button>
               </li>
@@ -421,13 +427,14 @@ function LatestAICoverage() {
   const items = aiArticles.data?.items || [];
 
   return (
-    <section className="card mt-5 p-5 sm:p-6">
+    <section className="card mt-8 border-t border-rule p-5 dark:border-t-bbc-red sm:p-7">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="flex items-center gap-2 text-base font-semibold text-slate-900 dark:text-white">
-            <Bot className="h-4 w-4 text-cyan-600 dark:text-cyan-400" /> Latest AI news &amp; research coverage
+          <p className="story-kicker mb-1.5">Artificial intelligence desk</p>
+          <h2 className="flex items-center gap-2 text-[24px] font-semibold leading-tight text-slate-900 dark:text-white sm:text-[26px]">
+            <Bot className="h-5 w-5 text-accent-600 dark:text-accent-400" aria-hidden="true" /> Latest AI news &amp; research coverage
           </h2>
-          <p className="mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+          <p className="mt-2 max-w-2xl text-[13px] leading-relaxed text-slate-500 dark:text-slate-400">
             Dedicated feeds from OpenAI, Google AI, Hugging Face, TechCrunch AI, The Verge AI, Ars Technica, MIT Technology Review, The Guardian AI and global newsrooms.
           </p>
         </div>
@@ -436,26 +443,26 @@ function LatestAICoverage() {
         </Link>
       </div>
 
-      <div className="mt-4">
+      <div className="mt-5">
         {aiArticles.error ? (
           <ErrorState error={aiArticles.error} onRetry={aiArticles.refetch} title="Could not load AI coverage" />
         ) : aiArticles.loading && !aiArticles.data ? (
           <LoadingBlock lines={5} />
         ) : items.length ? (
-          <div className="grid gap-3 md:grid-cols-2">
+          <div className="grid gap-x-8 gap-y-8 md:grid-cols-2">
             {items.map((article) => (
               <div
                 key={article.id}
-                className="flex flex-col gap-2 rounded-xl border border-slate-200 bg-slate-50/50 p-4 transition-colors hover:border-cyan-400/60 dark:border-ink-700 dark:bg-ink-850/40"
+                className="flex flex-col gap-2.5 border-t border-rule pt-5 dark:border-white/10"
               >
-                <div className="flex items-center gap-2">
-                  <PublisherAvatar name={article.source?.name} size="sm" />
+                <div className="flex items-center gap-2.5">
+                  <PublisherAvatar name={article.source?.name} size="md" />
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-xs font-semibold text-slate-800 dark:text-slate-100">{article.source?.name}</p>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400">{formatRelativeTime(article.published_at)}</p>
+                    <p className="truncate text-[13px] font-semibold text-slate-800 dark:text-slate-100">{article.source?.name}</p>
+                    <p className="font-mono text-[11px] text-slate-500 dark:text-slate-400">{formatRelativeTime(article.published_at)}</p>
                   </div>
                   {article.has_extracted_content ? (
-                    <span className="chip bg-emerald-500/10 text-[10px] text-emerald-700 dark:text-emerald-300">
+                    <span className="chip border border-emerald-600/25 bg-emerald-50 text-[10px] text-emerald-800 dark:border-emerald-500/25 dark:bg-emerald-500/10 dark:text-emerald-300">
                       {article.content_word_count} words
                     </span>
                   ) : null}
@@ -464,20 +471,20 @@ function LatestAICoverage() {
                   href={article.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-sm font-semibold leading-snug text-slate-900 hover:text-accent-600 dark:text-white dark:hover:text-accent-400"
+                  className="font-serif text-[21px] font-semibold leading-[1.22] text-slate-900 hover:text-accent-700 dark:text-white dark:hover:text-accent-300"
                 >
                   {article.title}
                 </a>
                 {article.summary || article.content_excerpt ? (
-                  <p className="line-clamp-3 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                  <p className="line-clamp-6 text-[14.5px] leading-[1.65] text-slate-600 dark:text-slate-300">
                     {article.content_excerpt || article.summary}
                   </p>
                 ) : null}
-                <div className="mt-auto flex items-center gap-2 pt-1">
+                <div className="mt-auto flex items-center gap-2 pt-1.5">
                   <button
                     type="button"
                     onClick={() => setBriefArticle(article)}
-                    className="btn-ghost px-2 py-1 text-xs"
+                    className="btn-ghost px-2.5 py-1.5 text-[13px]"
                   >
                     <Sparkles className="h-3.5 w-3.5" /> Read AI brief
                   </button>
@@ -485,7 +492,7 @@ function LatestAICoverage() {
                     href={article.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="ml-auto inline-flex items-center gap-1 text-xs font-medium text-accent-600 hover:underline dark:text-accent-400"
+                    className="ml-auto inline-flex items-center gap-1 text-[13px] font-medium text-accent-600 hover:underline dark:text-accent-400"
                   >
                     Source <ExternalLink className="h-3 w-3" />
                   </a>
@@ -512,6 +519,12 @@ export default function AIAnalysisPage() {
   const eventParam = searchParams.get('event') || '';
   const articleParam = searchParams.get('article') || '';
   const health = useApi(() => api.health(), []);
+  const { triggerRefresh, refreshing } = useRefresh();
+
+  const handleRefresh = () => {
+    health.refetch();
+    triggerRefresh();
+  };
 
   const setEventId = (id) => {
     const next = new URLSearchParams(searchParams);
@@ -543,34 +556,35 @@ export default function AIAnalysisPage() {
         title="Cited synthesis, transparent about its engine"
         description="NewsScope AI turns clusters of reports into a source-grounded summary and builds briefs for individual articles. It shows which engine produced each output and falls back gracefully when an optional LLM is not configured."
         actions={
-          <button type="button" onClick={health.refetch} className="btn-secondary" disabled={health.loading}>
-            <RefreshCw className={`h-4 w-4 ${health.loading ? 'animate-spin' : ''}`} /> Refresh status
+          <button type="button" onClick={handleRefresh} className="btn-secondary" disabled={health.loading || refreshing}>
+            <RefreshCw className={`h-4 w-4 ${health.loading || refreshing ? 'animate-spin' : ''}`} />{' '}
+            {refreshing ? 'Fetching latest…' : 'Refresh latest news'}
           </button>
         }
       />
 
       {health.error ? (
-        <div className="mb-5">
+        <div className="mb-6">
           <ErrorState error={health.error} onRetry={health.refetch} title="Could not read AI engine status" />
         </div>
       ) : health.loading && !health.data ? (
-        <div className="card mb-5 p-6">
+        <div className="card mb-6 p-6">
           <LoadingBlock lines={4} />
         </div>
       ) : health.data ? (
-        <div className="mb-5">
+        <div className="mb-6">
           <EngineStatusCard health={health.data} />
         </div>
       ) : null}
 
-      <div className="grid gap-5 xl:grid-cols-[1.08fr_0.92fr]">
+      <div className="grid gap-x-10 gap-y-6 xl:grid-cols-[1.08fr_0.92fr]">
         <EventSynthesis eventId={activeEventId} onChange={setEventId} />
         <ArticleBriefs initialArticleId={articleParam} />
       </div>
 
       <LatestAICoverage />
 
-      <section className="mt-5 grid gap-4 sm:grid-cols-3">
+      <section className="mt-8 grid gap-x-6 gap-y-6 border-t border-rule pt-6 dark:border-t-bbc-red sm:grid-cols-3">
         {[
           {
             icon: ServerCog,
@@ -590,10 +604,10 @@ export default function AIAnalysisPage() {
         ].map((item) => {
           const Icon = item.icon;
           return (
-            <div key={item.title} className="card p-5">
-              <Icon className="h-5 w-5 text-accent-600 dark:text-accent-400" />
-              <h3 className="mt-2.5 text-sm font-semibold text-slate-900 dark:text-white">{item.title}</h3>
-              <p className="mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">{item.text}</p>
+            <div key={item.title}>
+              <Icon className="h-5 w-5 text-accent-600 dark:text-accent-400" aria-hidden="true" />
+              <h3 className="mt-2.5 text-[20px] font-semibold leading-snug text-slate-900 dark:text-white">{item.title}</h3>
+              <p className="mt-1.5 text-[13px] leading-relaxed text-slate-500 dark:text-slate-400">{item.text}</p>
             </div>
           );
         })}

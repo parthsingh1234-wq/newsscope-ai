@@ -66,7 +66,7 @@ export default function EventClustersPage() {
         title="One story, many newsrooms"
         description="Articles about the same real-world event are grouped into a single cluster using semantic similarity, publication time, shared named entities and a two-publisher minimum. Open a cluster to see every report, or compare how publishers covered it."
       >
-        <div className="grid gap-3 rounded-xl border border-slate-200 bg-white p-4 dark:border-ink-700 dark:bg-ink-900 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-x-6 gap-y-4 border-t border-rule pt-4 dark:border-white/10 sm:grid-cols-2 lg:grid-cols-4">
           {[
             { step: '1', title: 'Embed & cluster', text: 'Headlines, summaries and article text when available are vectorised, then grouped with agglomerative cosine clustering.' },
             { step: '2', title: 'Validate', text: 'A 72-hour window, entity overlap and centroid checks split stories that only share vocabulary.' },
@@ -74,7 +74,7 @@ export default function EventClustersPage() {
             { step: '4', title: 'Understand', text: 'Each event gets a cited summary and a side-by-side coverage comparison.' },
           ].map((item) => (
             <div key={item.step} className="flex gap-3">
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-accent-500/10 text-xs font-bold text-accent-700 dark:text-accent-300">
+              <span className="font-serif text-[26px] font-bold leading-none text-accent-600 dark:text-accent-300" aria-hidden="true">
                 {item.step}
               </span>
               <div>
@@ -86,7 +86,7 @@ export default function EventClustersPage() {
         </div>
       </PageHeader>
 
-      <div className="card mb-5 p-4">
+      <div className="card mb-6 border-t border-rule p-4 dark:border-t-bbc-red">
         <div className="flex flex-col gap-3 xl:flex-row xl:items-end">
           <form onSubmit={submitSearch} className="relative flex-1" role="search">
             <span className="label">Find an event</span>
@@ -164,14 +164,14 @@ export default function EventClustersPage() {
       {events.error ? (
         <ErrorState error={events.error} onRetry={events.refetch} title="Could not load event clusters" />
       ) : events.loading && !events.data ? (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid gap-x-6 gap-y-8 md:grid-cols-2 xl:grid-cols-3">
           {Array.from({ length: 6 }).map((_, index) => (
             <EventCardSkeleton key={index} />
           ))}
         </div>
       ) : events.data?.items?.length ? (
         <>
-          <div className={`grid gap-4 md:grid-cols-2 xl:grid-cols-3 ${events.loading ? 'opacity-60 transition-opacity' : ''}`}>
+          <div className={`grid gap-x-6 gap-y-8 md:grid-cols-2 xl:grid-cols-3 ${events.loading ? 'opacity-60 transition-opacity' : ''}`}>
             {events.data.items.map((event) => (
               <EventCard key={event.id} event={event} />
             ))}

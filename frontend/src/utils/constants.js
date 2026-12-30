@@ -2,6 +2,7 @@ export const CATEGORY_OPTIONS = [
   'Artificial Intelligence',
   'Politics',
   'Conflict & Security',
+  'Defence',
   'Business & Economy',
   'Technology',
   'Science & Space',

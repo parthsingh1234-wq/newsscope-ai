@@ -80,17 +80,17 @@ export default function NewsFeedPage({ region, eyebrow, title, description, icon
             <span className="text-slate-500">Checking publisher feeds…</span>
           ) : (
             <>
-              <span className="chip bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
+              <span className="chip border border-rule bg-white/55 text-ink-700 dark:border-white/15 dark:bg-white/5 dark:text-slate-200">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
                 {availableSources.length} live feed{availableSources.length === 1 ? '' : 's'}
               </span>
               {unavailableSources.length ? (
-                <span className="chip bg-amber-500/10 text-amber-700 dark:text-amber-300" title="No public RSS feed is available for these publishers">
+                <span className="chip border border-amber-600/30 bg-amber-50 text-amber-800 dark:bg-amber-500/10 dark:text-amber-300" title="No public RSS feed is available for these publishers">
                   {unavailableSources.length} unavailable: {unavailableSources.map((s) => s.name).join(', ')}
                 </span>
               ) : null}
               {articles.data ? (
-                <span className="chip bg-slate-500/10 text-slate-600 dark:text-slate-300">
+                <span className="chip border border-rule bg-white/55 text-ink-600 dark:border-white/15 dark:bg-white/5 dark:text-slate-300">
                   {formatNumber(total)} article{total === 1 ? '' : 's'} in this view
                 </span>
               ) : null}
@@ -100,7 +100,7 @@ export default function NewsFeedPage({ region, eyebrow, title, description, icon
       </PageHeader>
 
       {unavailableSources.length ? (
-        <div className="mb-5 flex items-start gap-2.5 rounded-xl border border-amber-500/25 bg-amber-500/[0.06] px-4 py-3 text-xs leading-relaxed text-amber-800 dark:text-amber-200">
+        <div className="mb-6 flex items-start gap-2.5 rounded-2xl border border-amber-600/25 border-l-4 border-l-amber-600 bg-amber-50/70 px-4 py-3 text-xs leading-relaxed text-amber-900 dark:border-amber-500/25 dark:border-l-amber-500 dark:bg-amber-500/[0.07] dark:text-amber-200">
           <Info className="mt-0.5 h-4 w-4 shrink-0" />
           <p>
             <strong className="font-semibold">{unavailableSources.map((s) => s.name).join(', ')}</strong>{' '}
@@ -112,7 +112,7 @@ export default function NewsFeedPage({ region, eyebrow, title, description, icon
       ) : null}
 
       {/* Filter bar */}
-      <div className="card mb-5 space-y-4 p-4">
+      <div className="card mb-6 space-y-4 border-t border-rule p-4 dark:border-t-bbc-red">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
           <form onSubmit={applyKeyword} className="relative flex-1" role="search">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -167,8 +167,8 @@ export default function NewsFeedPage({ region, eyebrow, title, description, icon
             aria-pressed={!category}
             className={`chip shrink-0 border px-3 py-1.5 transition-colors ${
               !category
-                ? 'border-accent-600 bg-accent-600 text-white'
-                : 'border-slate-200 bg-white text-slate-600 hover:border-accent-300 dark:border-ink-600 dark:bg-ink-850 dark:text-slate-300'
+                ? 'border-bbc-red bg-bbc-red text-white'
+                : 'border-rule bg-white/70 text-ink-600 hover:border-bbc-red hover:text-bbc-red dark:border-white/15 dark:bg-white/5 dark:text-slate-300 dark:hover:border-red-400 dark:hover:text-white'
             }`}
           >
             All categories
@@ -181,8 +181,8 @@ export default function NewsFeedPage({ region, eyebrow, title, description, icon
               aria-pressed={category === option}
               className={`chip shrink-0 border px-3 py-1.5 transition-colors ${
                 category === option
-                  ? 'border-accent-600 bg-accent-600 text-white'
-                  : 'border-slate-200 bg-white text-slate-600 hover:border-accent-300 dark:border-ink-600 dark:bg-ink-850 dark:text-slate-300'
+                  ? 'border-bbc-red bg-bbc-red text-white'
+                  : 'border-rule bg-white/70 text-ink-600 hover:border-bbc-red hover:text-bbc-red dark:border-white/15 dark:bg-white/5 dark:text-slate-300 dark:hover:border-red-400 dark:hover:text-white'
               }`}
             >
               {option}
@@ -195,14 +195,14 @@ export default function NewsFeedPage({ region, eyebrow, title, description, icon
       {articles.error ? (
         <ErrorState error={articles.error} onRetry={articles.refetch} title="Could not load articles" />
       ) : articles.loading && !articles.data ? (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid gap-x-6 gap-y-8 md:grid-cols-2 xl:grid-cols-3">
           {Array.from({ length: 6 }).map((_, index) => (
             <ArticleCardSkeleton key={index} />
           ))}
         </div>
       ) : articles.data?.items?.length ? (
         <>
-          <div className={`grid gap-4 md:grid-cols-2 xl:grid-cols-3 ${articles.loading ? 'opacity-60 transition-opacity' : ''}`}>
+          <div className={`grid gap-x-6 gap-y-8 md:grid-cols-2 xl:grid-cols-3 ${articles.loading ? 'opacity-60 transition-opacity' : ''}`}>
             {articles.data.items.map((article) => (
               <ArticleCard key={article.id} article={article} onOpenBrief={setBriefArticle} />
             ))}

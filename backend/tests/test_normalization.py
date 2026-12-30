@@ -74,3 +74,22 @@ def test_classification_assigns_expected_categories():
     assert classify_article("ISRO launches lunar mission rocket", "Space agency NASA congratulates")[0] == "Science & Space"
     assert classify_article("Cyclone triggers flood warnings as monsoon worsens", "Weather department issues alert")[0] == "Climate & Environment"
     assert classify_article("A quiet day in the neighbourhood", "Nothing much happened")[0] == "General"
+
+
+def test_classification_covers_defence_and_indian_election_politics():
+    assert classify_article(
+        "DRDO tests new BrahMos missile variant for the Navy",
+        "The defence ministry approved procurement of the extended-range weapon.",
+    )[0] == "Defence"
+    assert classify_article(
+        "Japan approves record defence budget with new submarine plans",
+        "The defence spending package covers warships and fighter jets.",
+    )[0] == "Defence"
+    assert classify_article(
+        "Bypoll results: BJP wins assembly seat in Uttar Pradesh",
+        "The Election Commission reported voter turnout amid opposition protests.",
+    )[0] == "Politics"
+    assert classify_article(
+        "Tamil Nadu chief minister announces seat-sharing deal with Congress",
+        "DMK leaders said the alliance manifesto would be released before the assembly elections.",
+    )[0] == "Politics"

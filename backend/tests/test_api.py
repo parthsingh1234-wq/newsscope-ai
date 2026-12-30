@@ -119,9 +119,9 @@ def test_search_endpoint(client, db, seeded_sources):
 
 def test_events_trending_analytics_sources(client, db, seeded_sources):
     sources = client.get("/sources")
-    assert sources.status_code == 200 and len(sources.json()) == 22
+    assert sources.status_code == 200 and len(sources.json()) == 28
     status_resp = client.get("/sources/status").json()
-    assert status_resp["summary"]["total"] == 22
+    assert status_resp["summary"]["total"] == 28
     assert status_resp["summary"]["unavailable"] == 3
     reuters = next(s for s in status_resp["sources"] if s["slug"] == "reuters")
     assert reuters["status"] == "unavailable" and reuters["enabled"] is False
@@ -159,7 +159,7 @@ def test_events_trending_analytics_sources(client, db, seeded_sources):
     analytics = client.get("/analytics").json()
     assert analytics["total_articles"] == 3
     assert analytics["total_events"] == 1
-    assert analytics["total_sources"] == 22
+    assert analytics["total_sources"] == 28
     assert analytics["by_source"] and analytics["by_category"]
     assert len(analytics["timeline"]) == 7
     assert analytics["latest_collected_at"] is not None

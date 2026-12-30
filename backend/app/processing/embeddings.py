@@ -23,7 +23,7 @@ from app.processing.text import STOPWORDS, clean_summary, strip_html
 logger = logging.getLogger(__name__)
 
 
-def article_embedding_text(article: object, max_content_chars: int = 1600) -> str:
+def article_embedding_text(article: object, max_content_chars: int = 2400) -> str:
     """Representation used for semantic search and clustering.
 
     Combines the headline and publisher summary with publicly extracted article

@@ -96,7 +96,9 @@ class Article(Base):
     collected_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, nullable=False
     )
-    embedding: Mapped[list[float] | None] = mapped_column(JSON, nullable=True)
+    # none_as_null so clearing an embedding writes SQL NULL (re-embeddable),
+    # not JSON 'null', which would pass IS NOT NULL filters and break clustering.
+    embedding: Mapped[list[float] | None] = mapped_column(JSON(none_as_null=True), nullable=True)
     title_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
     content_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
     duplicate_of_id: Mapped[int | None] = mapped_column(
@@ -121,12 +123,12 @@ class Article(Base):
 
     @property
     def content_excerpt(self) -> str | None:
-        """Short attributed preview of stored article text for cards and modals."""
+        """Bounded attributed preview of stored article text for cards and modals."""
         if not self.content:
             return None
         from app.processing.text import clean_summary
 
-        return clean_summary(self.content, max_chars=900) or None
+        return clean_summary(self.content, max_chars=4000) or None
 
     source: Mapped["Source"] = relationship(back_populates="articles")
     duplicate_of: Mapped["Article | None"] = relationship(remote_side=[id])

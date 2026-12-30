@@ -1,26 +1,28 @@
-import { categoryStyle } from '../utils/format.js';
-
 export function CategoryBadge({ category, className = '' }) {
   if (!category) return null;
   return (
-    <span className={`chip whitespace-nowrap ${categoryStyle(category)} ${className}`}>{category}</span>
+    <span
+      className={`inline-flex items-center whitespace-nowrap rounded-full bg-bbc-red-soft px-2.5 py-1 font-display text-[10px] font-bold uppercase leading-none tracking-[0.08em] text-bbc-red dark:bg-red-500/15 dark:text-red-300 ${className}`}
+    >
+      {category}
+    </span>
   );
 }
 
 const STATUS_STYLES = {
-  active: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 ring-1 ring-inset ring-emerald-500/25',
-  error: 'bg-red-500/10 text-red-700 dark:text-red-300 ring-1 ring-inset ring-red-500/25',
-  unavailable: 'bg-amber-500/10 text-amber-700 dark:text-amber-300 ring-1 ring-inset ring-amber-500/25',
-  unknown: 'bg-slate-500/10 text-slate-600 dark:text-slate-300 ring-1 ring-inset ring-slate-500/25',
-  pending: 'bg-slate-500/10 text-slate-600 dark:text-slate-300 ring-1 ring-inset ring-slate-500/25',
+  active: 'bg-emerald-50 text-emerald-800 ring-1 ring-inset ring-emerald-600/25 dark:bg-emerald-500/10 dark:text-emerald-300',
+  error: 'bg-red-50 text-red-800 ring-1 ring-inset ring-red-600/25 dark:bg-red-500/10 dark:text-red-300',
+  unavailable: 'bg-amber-50 text-amber-800 ring-1 ring-inset ring-amber-600/25 dark:bg-amber-500/10 dark:text-amber-300',
+  unknown: 'bg-white/60 text-ink-muted ring-1 ring-inset ring-rule dark:bg-white/5 dark:text-slate-300 dark:ring-white/10',
+  pending: 'bg-white/60 text-ink-muted ring-1 ring-inset ring-rule dark:bg-white/5 dark:text-slate-300 dark:ring-white/10',
 };
 
 const STATUS_DOTS = {
-  active: 'bg-emerald-500',
-  error: 'bg-red-500',
-  unavailable: 'bg-amber-500',
-  unknown: 'bg-slate-400',
-  pending: 'bg-slate-400',
+  active: 'bg-emerald-600',
+  error: 'bg-red-600',
+  unavailable: 'bg-amber-600',
+  unknown: 'bg-ink-400',
+  pending: 'bg-ink-400',
 };
 
 export function StatusBadge({ status = 'unknown', label }) {
@@ -33,16 +35,17 @@ export function StatusBadge({ status = 'unknown', label }) {
   );
 }
 
-export function ScoreBadge({ label, value, tone = 'blue' }) {
+export function ScoreBadge({ label, value, tone = 'red' }) {
   if (value === undefined || value === null) return null;
   const tones = {
-    blue: 'bg-accent-500/10 text-accent-700 dark:text-accent-300',
-    emerald: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
-    amber: 'bg-amber-500/10 text-amber-700 dark:text-amber-300',
-    slate: 'bg-slate-500/10 text-slate-600 dark:text-slate-300',
+    red: 'bg-bbc-red-soft text-bbc-red dark:bg-red-500/15 dark:text-red-300',
+    blue: 'bg-bbc-red-soft text-bbc-red dark:bg-red-500/15 dark:text-red-300',
+    emerald: 'bg-emerald-50 text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-300',
+    amber: 'bg-amber-50 text-amber-800 dark:bg-amber-500/10 dark:text-amber-300',
+    slate: 'bg-white/60 text-ink-muted dark:bg-white/5 dark:text-slate-300',
   };
   return (
-    <span className={`chip tabular-nums ${tones[tone] || tones.blue}`}>
+    <span className={`chip tabular-nums ${tones[tone] || tones.red}`}>
       {label} {Math.round(Number(value) * 100)}%
     </span>
   );

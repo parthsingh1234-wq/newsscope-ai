@@ -123,8 +123,56 @@ def test_collect_all_without_filter_includes_unavailable_sources(db, seeded_sour
 
     monkeypatch.setattr(collection_service, "_fetch_for_source", fake_fetch)
     result = collection_service.collect_all(db)
-    assert result["sources_checked"] == 19
-    assert result["sources_failed"] == 19
+    assert result["sources_checked"] == 25
+    assert result["sources_failed"] == 25
     assert result["sources_unavailable"] == 3
     assert result["articles_inserted"] == 0
     assert db.scalar(select(func.count(Article.id))) == 0
+
+
+def test_feed_body_upgrade_clears_embedding_to_sql_null_for_reembedding(db, seeded_sources):
+    bbc = next(s for s in seeded_sources if s.slug == "bbc-news")
+    now = datetime.now(timezone.utc)
+    body_short = "<p>" + ("The defence ministry reviewed procurement plans. " * 12) + "</p>"
+    body_long = "<p>" + ("The defence ministry reviewed procurement plans and approved new funds. " * 20) + "</p>"
+    entry = normalize_entry(
+        {
+            "title": "Defence ministry reviews procurement plans",
+            "link": "https://bbc.test/news/defence-procurement",
+            "summary": "A short feed summary.",
+            "content": [{"value": body_short}],
+            "published_parsed": now.timetuple(),
+        },
+        "BBC News",
+    )
+    assert entry is not None and entry.feed_content
+    assert collection_service.store_feed_entries(db, bbc, [entry.__dict__])["inserted"] == 1
+    article = db.scalar(select(Article).where(Article.canonical_url == entry.canonical_url))
+    assert article.content_status == "feed_content"
+    collection_service.embed_articles(db, [article])
+    assert article.embedding
+
+    longer = normalize_entry(
+        {
+            "title": "Defence ministry reviews procurement plans",
+            "link": "https://bbc.test/news/defence-procurement",
+            "summary": "A short feed summary.",
+            "content": [{"value": body_long}],
+            "published_parsed": now.timetuple(),
+        },
+        "BBC News",
+    )
+    assert longer.feed_content and len(longer.feed_content) > len(entry.feed_content)
+    result = collection_service.store_feed_entries(db, bbc, [longer.__dict__])
+    assert result["inserted"] == 0 and result["skipped_duplicates"] == 1
+    db.refresh(article)
+    assert len(article.content) == len(longer.feed_content)
+    # A cleared embedding must be SQL NULL, not JSON 'null', so the
+    # missing-embedding sweep finds it and clustering never sees a None row.
+    assert article.embedding is None
+    assert db.scalar(
+        select(func.count()).select_from(Article).where(Article.embedding.is_(None))
+    ) == 1
+    assert collection_service.embed_missing_articles(db) == 1
+    db.refresh(article)
+    assert article.embedding and len(article.embedding) == 384

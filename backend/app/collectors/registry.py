@@ -186,6 +186,39 @@ SOURCES: list[SourceConfig] = [
         country="United Kingdom",
         region="global",
     ),
+    # ---------------- Global Defence ----------------
+    SourceConfig(
+        name="Breaking Defense",
+        slug="breaking-defense",
+        website_url="https://breakingdefense.com",
+        feed_url="https://breakingdefense.com/feed/",
+        country="United States",
+        region="global",
+    ),
+    SourceConfig(
+        name="Defense News",
+        slug="defense-news",
+        website_url="https://www.defensenews.com",
+        feed_url="https://www.defensenews.com/arc/outboundfeeds/rss/?outputType=xml",
+        country="United States",
+        region="global",
+    ),
+    SourceConfig(
+        name="The War Zone",
+        slug="the-war-zone",
+        website_url="https://www.twz.com",
+        feed_url="https://www.twz.com/feed",
+        country="United States",
+        region="global",
+    ),
+    SourceConfig(
+        name="Naval News",
+        slug="naval-news",
+        website_url="https://www.navalnews.com",
+        feed_url="https://www.navalnews.com/feed/",
+        country="France",
+        region="global",
+    ),
     # ---------------- Indian ----------------
     SourceConfig(
         name="NDTV",
@@ -197,6 +230,7 @@ SOURCES: list[SourceConfig] = [
         extra_feed_urls=(
             "https://feeds.feedburner.com/gadgets360-latest",
             "https://feeds.feedburner.com/ndtvsports-latest",
+            "https://feeds.feedburner.com/ndtvnews-india-news",
         ),
     ),
     SourceConfig(
@@ -220,6 +254,12 @@ SOURCES: list[SourceConfig] = [
         extra_feed_urls=(
             "https://www.thehindu.com/sci-tech/technology/feeder/default.rss",
             "https://www.thehindu.com/sport/feeder/default.rss",
+            "https://www.thehindu.com/elections/feeder/default.rss",
+            "https://www.thehindu.com/news/national/tamil-nadu/feeder/default.rss",
+            "https://www.thehindu.com/news/national/kerala/feeder/default.rss",
+            "https://www.thehindu.com/news/national/karnataka/feeder/default.rss",
+            "https://www.thehindu.com/news/national/andhra-pradesh/feeder/default.rss",
+            "https://www.thehindu.com/news/national/telangana/feeder/default.rss",
         ),
     ),
     SourceConfig(
@@ -247,6 +287,7 @@ SOURCES: list[SourceConfig] = [
         region="india",
         extra_feed_urls=(
             "https://timesofindia.indiatimes.com/rssfeeds/4719148.cms",
+            "https://timesofindia.indiatimes.com/rssfeeds/-2128936835.cms",
         ),
     ),
     SourceConfig(
@@ -260,6 +301,7 @@ SOURCES: list[SourceConfig] = [
             "https://www.hindustantimes.com/feeds/rss/cricket/rssfeed.xml",
             "https://www.hindustantimes.com/feeds/rss/technology/rssfeed.xml",
             "https://www.hindustantimes.com/feeds/rss/business/rssfeed.xml",
+            "https://www.hindustantimes.com/feeds/rss/elections/rssfeed.xml",
         ),
     ),
     SourceConfig(
@@ -272,6 +314,25 @@ SOURCES: list[SourceConfig] = [
         extra_feed_urls=(
             "https://economictimes.indiatimes.com/tech/rssfeeds/13357270.cms",
         ),
+    ),
+    SourceConfig(
+        name="LiveMint",
+        slug="livemint",
+        website_url="https://www.livemint.com",
+        feed_url="https://www.livemint.com/rss/elections",
+        country="India",
+        region="india",
+        extra_feed_urls=(
+            "https://www.livemint.com/rss/politics",
+        ),
+    ),
+    SourceConfig(
+        name="Livefist Defence",
+        slug="livefist-defence",
+        website_url="https://www.livefistdefence.com",
+        feed_url="https://www.livefistdefence.com/feed/",
+        country="India",
+        region="india",
     ),
 ]
 

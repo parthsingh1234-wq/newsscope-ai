@@ -10,7 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import func, select, text
 
-from app.api.routes import admin, analytics, articles, auth, bookmarks, events, search, sources, trending
+from app.api.routes import ai_news, admin, analytics, articles, auth, bookmarks, events, refresh, search, sources, trending
 from app.core.config import get_settings
 from app.core.logging import configure_logging
 from app.core.rate_limit import SlidingWindowRateLimiter
@@ -127,6 +127,10 @@ def create_app() -> FastAPI:
                 "/auth/login",
                 "/auth/me",
                 "/bookmarks",
+                "/feed/refresh",
+                "/feed/refresh/status",
+                "/ai/news/status",
+                "/ai/news/search",
                 "/admin/collect",
                 "/admin/reprocess",
             ],
@@ -185,6 +189,8 @@ def create_app() -> FastAPI:
     app.include_router(sources.router)
     app.include_router(analytics.router)
     app.include_router(bookmarks.router)
+    app.include_router(refresh.router)
+    app.include_router(ai_news.router)
     app.include_router(admin.router)
     return app
 

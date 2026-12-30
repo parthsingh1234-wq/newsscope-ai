@@ -37,7 +37,7 @@ def keyword_match(query: str, article: Article) -> tuple[float, list[str]]:
         return 0.0, []
     title_lower = (article.title or "").lower()
     summary_lower = strip_html(article.summary or "").lower()
-    content_lower = (article.content or "").lower()[:16000]
+    content_lower = (article.content or "").lower()[:30000]
     tags_lower = " ".join(article.tags or []).lower()
     source_lower = (article.source.name if article.source else "").lower()
 
